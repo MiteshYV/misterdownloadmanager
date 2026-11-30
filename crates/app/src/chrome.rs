@@ -2418,9 +2418,8 @@ pub fn mac_toolbar(
     let title_font = egui::FontId::proportional(crate::theme::font_size(17.0));
     let small = egui::FontId::proportional(crate::theme::font_size(11.5));
     let lead = o.x + 18.0;
-    let title_w = text_width_font(&p, title_font.clone(), title)
-        .max(text_width_font(&p, small.clone(), count))
-        .min(220.0);
+    // A fixed room for the title, so the buttons keep their places from view to view.
+    let title_w = 150.0;
     let shown = winui::ellipsize(&p, &title_font, title, title_w);
     text_font(&p, title_font, lead, mid + 1.0, &shown, TEXT());
     text_font(&p, small, lead, mid + 17.0, count, winui::MUTED());

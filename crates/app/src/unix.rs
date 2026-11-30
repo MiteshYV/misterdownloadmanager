@@ -830,6 +830,54 @@ pub fn glass_window() -> bool {
     true
 }
 
+/// macOS: a dialog's title bar as the dialog (#mac-fork): the window titled `title` takes the
+/// theme's mode (`dark`: Dark Aqua, else Aqua), so its title and buttons are drawn for it, and in
+/// a Mac layout (`seamless`, Liquid Glass) its title bar is see-through over the window's
+/// background, the dialog's own `bg`: one surface from the top, as a Mac dialog's. Without it
+/// the title bar kept the system's mode, a light bar over a dark dialog. True once the window
+/// was there. AppKit on the main thread only.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn dialog_title_bar(title: &str, dark: bool, seamless: bool, bg: egui::Color32) -> bool {
+    use objc2_app_kit::{
+        NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+        NSApplication, NSColor,
+    };
+    let Some(mtm) = objc2::MainThreadMarker::new() else {
+        return false;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    let Some(window) = app
+        .windows()
+        .iter()
+        .find(|w| w.title().to_string() == title)
+    else {
+        return false;
+    };
+    // SAFETY: AppKit's appearance names are constant NSStrings, there for the process's life.
+    let name = unsafe {
+        if dark {
+            NSAppearanceNameDarkAqua
+        } else {
+            NSAppearanceNameAqua
+        }
+    };
+    let appearance = NSAppearance::appearanceNamed(name);
+    window.setAppearance(appearance.as_deref());
+    if seamless {
+        let [r, g, b, _] = bg.to_srgba_unmultiplied();
+        let colour = NSColor::colorWithSRGBRed_green_blue_alpha(
+            f64::from(r) / 255.0,
+            f64::from(g) / 255.0,
+            f64::from(b) / 255.0,
+            1.0,
+        );
+        window.setBackgroundColor(Some(&colour));
+        window.setTitlebarAppearsTransparent(true);
+    }
+    true
+}
+
 /// The `.app` bundle `exe` is in (`…/Name.app/Contents/MacOS/program`).
 #[cfg_attr(not(any(target_os = "macos", test)), allow(dead_code))]
 fn app_bundle(exe: &Path) -> Option<PathBuf> {

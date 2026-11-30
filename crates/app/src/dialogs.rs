@@ -738,6 +738,30 @@ fn dialog_window<T>(
             }
         }
     }
+    // macOS: the title bar in the dialog's mode, and in a Mac layout of one piece with it
+    // (unix::dialog_title_bar), once the window is there and again when the mode changes.
+    #[cfg(target_os = "macos")]
+    if matches!(out, Outcome::Open) && !crate::offscreen() {
+        let dark = crate::theme::dark_surface();
+        let bar = key.with("mac-title-bar");
+        if ctx.data(|d| d.get_temp::<bool>(bar)) != Some(dark) {
+            if crate::unix::dialog_title_bar(
+                &crate::i18n::os_text(title),
+                dark,
+                crate::theme::mac_layout(),
+                bg,
+            ) {
+                ctx.data_mut(|d| d.insert_temp(bar, dark));
+            } else {
+                ctx.request_repaint();
+            }
+        }
+    }
+    // A window opened again is a new window: its title bar is set again.
+    #[cfg(target_os = "macos")]
+    if !matches!(out, Outcome::Open) {
+        ctx.data_mut(|d| d.remove::<bool>(key.with("mac-title-bar")));
+    }
     let activate = dialog_activates_on_open(kind);
     keep_theme(
         ctx,

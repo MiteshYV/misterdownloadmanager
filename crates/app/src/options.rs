@@ -440,11 +440,19 @@ impl OptionsDialog {
         if modal || self.page != 0 {
             self.recording_hotkey = false;
         }
+        // A Mac layout (Liquid Glass): the pages listed in a sidebar, as the Mac's Settings, the
+        // page beside it on a rounded card; the tabs' strip is gone, so the page moves up.
+        let mac = crate::theme::mac_layout();
+        let size = if mac {
+            [430.0 + MAC_SIDEBAR, 506.0 - MAC_LIFT]
+        } else {
+            [430.0, 506.0]
+        };
         let outcome = window(
             ctx,
             "options",
             "Mister Download Manager Configuration",
-            [430.0, 506.0],
+            size,
             false,
             LIGHT_BG(),
             |ui, o| {
@@ -452,7 +460,13 @@ impl OptionsDialog {
                 const ORDER: [usize; 12] = [0, 1, 2, 3, 4, 11, 5, 6, 7, 8, 9, 10];
                 let at = ORDER.iter().position(|p| *p == self.page).unwrap_or(0);
                 let by_key = winui::tab_keys(ui, ORDER.len(), at).map(|i| ORDER[i]);
-                if let Some(p) = tabs(ui, o, self.page).or(by_key) {
+                let (o, picked) = if mac {
+                    let page_o = o + vec2(MAC_SIDEBAR, -MAC_LIFT);
+                    (page_o, mac_pages(ui, o, page_o, size[1], self.page))
+                } else {
+                    (o, tabs(ui, o, self.page))
+                };
+                if let Some(p) = picked.or(by_key) {
                     self.page = p;
                 }
                 match self.page {
@@ -859,7 +873,8 @@ impl OptionsDialog {
         let ev = winui::row_list(
             ui,
             "browsers",
-            r(o, 30.0, 294.0, 362.0, 37.0),
+            // Two whole rows (37 showed one and a scroll bar too short to use).
+            r(o, 30.0, 294.0, 362.0, 38.0),
             browsers.len(),
             17.0,
             &mut self.browser_rows,
@@ -953,7 +968,15 @@ impl OptionsDialog {
             self.sub = Some(Sub::Keys(self.s.capture_opened));
         }
         let label = crate::i18n::t("Customize MDM menu items in context menu of browsers");
-        let (rect, cut) = winui::text_right(&p, o.x + 313.0, o.y + 428.0, label, LIGHT_DISABLED());
+        // Ending 6 px before its Edit button (at 289).
+        let (rect, cut) = winui::text_right_within(
+            &p,
+            o.x + 283.0,
+            o.y + 428.0,
+            label,
+            LIGHT_DISABLED(),
+            o.x + 22.0,
+        );
         if cut {
             winui::full_on_hover(ui, rect, ("general-right", 419), label);
         }
@@ -5372,6 +5395,114 @@ fn tab_row(
 }
 
 /// The two-row tab strip and the page frame; returns the page clicked.
+/// A Mac layout's sidebar width and how far its page moves up (no tabs' strip above it).
+const MAC_SIDEBAR: f32 = 176.0;
+const MAC_LIFT: f32 = 36.0;
+
+/// A Mac layout's pages (Liquid Glass): a sidebar of the pages, each with its icon, in the
+/// tabs' order, in the window at `o`; the chosen page's card at `page_o` (the page's own origin,
+/// where the tabs' pane was). The page clicked this frame. Up / Down move through the pages.
+fn mac_pages(ui: &mut Ui, o: Pos2, page_o: Pos2, height: f32, page: usize) -> Option<usize> {
+    // The tabs' labels (marked for translation in `tabs`), each with its page's icon.
+    let pages: [(usize, &str, Icon); 12] = [
+        (0, "General", Icon::PageGeneral),
+        (1, "File types", Icon::PageFileTypes),
+        (2, "Save to", Icon::PageSaveTo),
+        (3, "Downloads", Icon::PageDownloads),
+        (4, "Connection", Icon::PageConnection),
+        (REMOTE_PAGE, "Remote", Icon::PageRemote),
+        (5, "Proxy / Socks", Icon::PageProxy),
+        (6, "Sites Logins", Icon::PageLogins),
+        (7, "Accounts", Icon::PageLogins),
+        (8, "Sounds", Icon::PageSounds),
+        (9, "Regional", Icon::PageRegional),
+        (10, "Archives", Icon::PageArchives),
+    ];
+    let p = ui.painter().clone();
+    let c = crate::theme::colors();
+    let edge = winui::HEADER_LINE();
+    // The sidebar: a rounded panel down the window's leading side.
+    let side = winui::rect(Rect::from_min_max(
+        o + vec2(8.0, 8.0),
+        o + vec2(MAC_SIDEBAR - 6.0, height - 8.0),
+    ));
+    p.rect_filled(side, 10.0, c.toolbar_hot_faint);
+    // The page's card, where the tabs' pane was.
+    let card = winui::rect(Rect::from_min_max(
+        page_o + vec2(6.0, 45.0),
+        page_o + vec2(421.0, 468.0),
+    ));
+    p.rect_filled(card, 10.0, LIGHT_PAGE());
+    p.rect_stroke(
+        card,
+        10.0,
+        egui::Stroke::new(1.0, edge.gamma_multiply(0.7)),
+        egui::StrokeKind::Inside,
+    );
+    let mut clicked = None;
+    let font = egui::FontId::proportional(crate::theme::font_size(13.0));
+    for (row, (i, label, icon)) in pages.iter().enumerate() {
+        let top = o.y + 16.0 + row as f32 * 30.0;
+        let rc = winui::rect(Rect::from_min_max(
+            pos2(o.x + 14.0, top),
+            pos2(o.x + MAC_SIDEBAR - 12.0, top + 28.0),
+        ));
+        let sel = *i == page;
+        let resp = ui.interact(rc, egui::Id::unique(("opt-page", *i)), Sense::click());
+        winui::expose(
+            &resp,
+            egui::Role::Tab,
+            crate::i18n::t(label),
+            true,
+            Some(sel),
+        );
+        let resp = winui::enter_is_not_a_click(ui, resp);
+        if resp.clicked() && !sel {
+            clicked = Some(*i);
+        }
+        if sel || resp.hovered() {
+            p.rect_filled(
+                rc,
+                7.0,
+                if sel {
+                    c.toolbar_pressed
+                } else {
+                    c.toolbar_hot_faint
+                },
+            );
+        }
+        if resp.has_focus() {
+            let to = if winui::take_key(ui, egui::Key::ArrowDown) {
+                Some(row + 1)
+            } else if winui::take_key(ui, egui::Key::ArrowUp) {
+                row.checked_sub(1)
+            } else {
+                None
+            };
+            if let Some(next) = to.and_then(|t| pages.get(t)) {
+                clicked = Some(next.0);
+                ui.memory_mut(|m| m.request_focus(egui::Id::unique(("opt-page", next.0))));
+            }
+        }
+        let icon_rc =
+            Rect::from_center_size(pos2(rc.left() + 16.0, rc.center().y), vec2(18.0, 18.0));
+        icon.image(true).paint_at(ui, icon_rc);
+        let room = rc.width() - 40.0;
+        let full = crate::i18n::t(label);
+        let shown = winui::ellipsize(&p, &font, full, room);
+        winui::text_font(
+            &p,
+            font.clone(),
+            rc.left() + 32.0,
+            rc.center().y + 5.0,
+            &shown,
+            LIGHT_TEXT(),
+        );
+        winui::show_focus(ui, &resp, rc);
+    }
+    clicked
+}
+
 fn tabs(ui: &mut Ui, o: Pos2, page: usize) -> Option<usize> {
     // (page, label, x0, x1, label x): the rows never move sideways, only swap front and back.
     // Remote (#141, ours) joins the first row, which is sized by its labels since.

@@ -2581,6 +2581,16 @@ impl App {
                 "Clear all filters",
                 Cmd::ClearFilters,
             )
+        } else if self.view == View::Quarantine {
+            (
+                // i18n: title in the empty Quarantine view (Safety → Quarantine in the sidebar)
+                "Nothing in quarantine",
+                // i18n: in the empty Quarantine view, under its title: what quarantine is
+                "Downloads held until their files are checked (torrents, and every download if you choose) show here.",
+                // i18n: link in the empty Quarantine view: go to the All Downloads view
+                "Show all downloads",
+                Cmd::ShowAll,
+            )
         } else if !self.items.is_empty() {
             (
                 // i18n: title in the empty download list (this category or queue has no downloads)

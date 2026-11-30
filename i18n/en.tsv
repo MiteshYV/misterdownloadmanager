@@ -1357,6 +1357,9 @@
 #. message or event log entry in the main window
 #. the notice shown once, the first time a download comes from a browser's private (incognito) window: it stays in MDM's list like any other, after a restart too; where to turn that off. {options} = the Options window, {general} = its General tab, {checkbox} = the checkbox "Keep private-window downloads in the list"
 	Downloads from a browser's private window stay in MDM's list like any other, also after MDM restarts; their cookies are never saved. To keep them in memory only, untick {options} → {general} → {checkbox}.	Downloads from a browser's private window stay in MDM's list like any other, also after MDM restarts; their cookies are never saved. To keep them in memory only, untick {options} → {general} → {checkbox}.
+#. message or event log entry in the main window
+#. in the empty Quarantine view, under its title: what quarantine is
+	Downloads held until their files are checked (torrents, and every download if you choose) show here.	Downloads held until their files are checked (torrents, and every download if you choose) show here.
 #. text in the tray icon's menu; text in traypanel.rs
 #. tray menu: a submenu of the downloads now running; choosing one shows its progress window
 #. the notification-area icon's panel (#1365): its title, over the downloads now running (also the tray menu's submenu)
@@ -2881,6 +2884,9 @@
 #. text in quarantine.rs
 #. in the quarantine window, under its title
 	Nothing in it has been opened. It stays in quarantine until you decide.	Nothing in it has been opened. It stays in quarantine until you decide.
+#. message or event log entry in the main window
+#. title in the empty Quarantine view (Safety → Quarantine in the sidebar)
+	Nothing in quarantine	Nothing in quarantine
 #. text in the Options window
 #. Options → Downloads → Virus checking: what the quarantine check looks for
 	Nothing in quarantine is opened. MDM holds a download when it finds a program, script, installer or app, a file that isn't what its name says, an archive locked with a password, or an app not signed by an identified developer.	Nothing in quarantine is opened. MDM holds a download when it finds a program, script, installer or app, a file that isn't what its name says, an archive locked with a password, or an app not signed by an identified developer.
@@ -3603,6 +3609,7 @@
 #. button in the download list
 	Show all	Show all
 #. message or event log entry in the main window
+#. link in the empty Quarantine view: go to the All Downloads view
 #. link in the empty download list: go to the All Downloads view
 	Show all downloads	Show all downloads
 #. text in a download's progress window

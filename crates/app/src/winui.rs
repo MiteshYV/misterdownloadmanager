@@ -3869,6 +3869,32 @@ pub fn group_box(p: &Painter, rc: Rect, gap: Option<(f32, f32)>) {
         let (a, b) = (mcol(g0), mcol(g1));
         (a.min(b), a.max(b))
     });
+    // A Mac layout (Liquid Glass): a rounded section, its top open where its caption is.
+    if crate::theme::mac_layout() {
+        let frame = Rect::from_min_max(pos2(l, t), pos2(rr + 1.0, b + 1.0));
+        let stroke = Stroke::new(1.0, GROUP_LINE());
+        let draw = |clip: Rect| {
+            p.with_clip_rect(clip.intersect(p.clip_rect())).rect_stroke(
+                frame,
+                8.0,
+                stroke,
+                StrokeKind::Inside,
+            );
+        };
+        let wide = frame.expand(2.0);
+        match gap {
+            Some((g0, g1)) => {
+                draw(Rect::from_min_max(wide.min, pos2(g0 - 1.0, wide.max.y)));
+                draw(Rect::from_min_max(pos2(g1 + 1.0, wide.min.y), wide.max));
+                draw(Rect::from_min_max(
+                    pos2(g0 - 1.0, t + 4.0),
+                    pos2(g1 + 1.0, wide.max.y),
+                ));
+            }
+            None => draw(wide),
+        }
+        return;
+    }
     match gap {
         Some((g0, g1)) => {
             hline(p, l, g0 - 1.0, t, GROUP_LINE());
@@ -6221,6 +6247,9 @@ pub fn tabs_light(
     let p = ui.painter().clone();
     let border = HEADER_LINE();
     let shadow = TAB_UNSELECTED();
+    // A Mac layout (Liquid Glass): the pane a rounded card, the tabs a segmented control's
+    // capsules above it.
+    let mac = crate::theme::mac_layout();
     // Pane: x rc.left ..= right − 3, y top + 20 ..= bottom − 2, then a 2 px / 1 px shadow.
     let (l, t, rr, b) = (
         rc.left(),
@@ -6228,13 +6257,24 @@ pub fn tabs_light(
         rc.right() - 3.0,
         rc.bottom() - 2.0,
     );
-    fill(&p, l, t, rr, b, LIGHT_PAGE());
-    hline(&p, l, rr, t, border);
-    hline(&p, l, rr, b, border);
-    vline(&p, l, t, b, border);
-    vline(&p, rr, t, b, border);
-    fill(&p, rr + 1.0, t, rr + 2.0, b + 1.0, shadow);
-    hline(&p, l, rr + 2.0, b + 1.0, shadow);
+    if mac {
+        let pane = rect(Rect::from_min_max(pos2(l, t + 2.0), pos2(rr, b)));
+        p.rect_filled(pane, 10.0, LIGHT_PAGE());
+        p.rect_stroke(
+            pane,
+            10.0,
+            Stroke::new(1.0, border.gamma_multiply(0.7)),
+            StrokeKind::Inside,
+        );
+    } else {
+        fill(&p, l, t, rr, b, LIGHT_PAGE());
+        hline(&p, l, rr, t, border);
+        hline(&p, l, rr, b, border);
+        vline(&p, l, t, b, border);
+        vline(&p, rr, t, b, border);
+        fill(&p, rr + 1.0, t, rr + 2.0, b + 1.0, shadow);
+        hline(&p, l, rr + 2.0, b + 1.0, shadow);
+    }
     // (selected range, unselected range, label x, label shown), from the client origin.
     type Placed = ((f32, f32), (f32, f32), f32, String);
     let placed: Vec<Placed> = if tabs.iter().all(|t| crate::i18n::t(t.label) == t.label) {
@@ -6312,6 +6352,23 @@ pub fn tabs_light(
         } else {
             shadow
         };
+        if mac {
+            // A capsule: the chosen one lit in the accent's faint tint, the others bare.
+            let pill = Rect::from_min_max(pos2(x0, rc.top() + 1.0), pos2(x1, t - 1.0));
+            let c = crate::theme::colors();
+            if sel {
+                p.rect_filled(pill, pill.height() / 2.0, c.toolbar_pressed);
+            } else if resp.hovered() {
+                p.rect_filled(pill, pill.height() / 2.0, c.toolbar_hot_faint);
+            }
+            let full = crate::i18n::t(tab.label);
+            let drawn = text(&p, o.x + label_x, rc.top() + 14.0, shown, LIGHT_TEXT());
+            show_focus(ui, &resp, pill);
+            if shown != full {
+                full_on_hover(ui, drawn, ("tab-light-label", i), full);
+            }
+            return;
+        }
         fill(&p, x0, y0, x1, t, face);
         hline(&p, x0 + 1.0, x1 - 1.0, y0, border);
         vline(&p, x0, y0 + 1.0, t, border);

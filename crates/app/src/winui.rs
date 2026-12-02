@@ -3874,30 +3874,18 @@ pub fn group_box(p: &Painter, rc: Rect, gap: Option<(f32, f32)>) {
         let (a, b) = (mcol(g0), mcol(g1));
         (a.min(b), a.max(b))
     });
-    // A Mac layout (Liquid Glass): a rounded section, its top open where its caption is.
+    // A Mac layout (Liquid Glass): a rounded section under its caption, as AppKit's titled box:
+    // the caption (on the top line, baseline 4 px under it) reads as a heading and the section
+    // starts just under it.
     if crate::theme::mac_layout() {
-        let frame = Rect::from_min_max(pos2(l, t), pos2(rr + 1.0, b + 1.0));
-        let stroke = Stroke::new(1.0, GROUP_LINE());
-        let draw = |clip: Rect| {
-            p.with_clip_rect(clip.intersect(p.clip_rect())).rect_stroke(
-                frame,
-                8.0,
-                stroke,
-                StrokeKind::Inside,
-            );
-        };
-        let wide = frame.expand(2.0);
-        match gap {
-            Some((g0, g1)) => {
-                draw(Rect::from_min_max(wide.min, pos2(g0 - 1.0, wide.max.y)));
-                draw(Rect::from_min_max(pos2(g1 + 1.0, wide.min.y), wide.max));
-                draw(Rect::from_min_max(
-                    pos2(g0 - 1.0, t + 4.0),
-                    pos2(g1 + 1.0, wide.max.y),
-                ));
-            }
-            None => draw(wide),
-        }
+        let top = if gap.is_some() { t + 7.0 } else { t };
+        let frame = Rect::from_min_max(pos2(l, top), pos2(rr + 1.0, b + 1.0));
+        p.rect_stroke(
+            frame,
+            8.0,
+            Stroke::new(1.0, GROUP_LINE()),
+            StrokeKind::Inside,
+        );
         return;
     }
     match gap {

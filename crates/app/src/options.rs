@@ -1860,9 +1860,12 @@ impl OptionsDialog {
 
     fn proxy(&mut self, ui: &mut Ui, o: Pos2) {
         let p = ui.painter().clone();
-        Icon::PageProxy
-            .image(true)
-            .paint_at(ui, r(o, 21.0, 50.0, 32.0, 32.0));
+        let mac = crate::theme::mac_layout();
+        if !mac {
+            Icon::PageProxy
+                .image(true)
+                .paint_at(ui, r(o, 21.0, 50.0, 32.0, 32.0));
+        }
         // Get System as wide as its label in this language (#192), its right end kept. A
         // translated title ends where the English one does, unless the button needs that room or
         // it would start less than 8 px after the icon: then it ends 8 px before the button, in
@@ -1879,7 +1882,9 @@ impl OptionsDialog {
         let from = (start + title_w + 8.0).min(307.0);
         let (get_x, get_w) =
             winui::button_row(&p, &[("Get System", 307.0, 93.0)], 0.0, from, max_w)[0];
-        if lines.len() == 1 && get_x - 8.0 >= english_end && english_end - title_w >= start {
+        if mac {
+            mac_page_title(&p, o, "Proxy / socks configuration");
+        } else if lines.len() == 1 && get_x - 8.0 >= english_end && english_end - title_w >= start {
             page_title(
                 &p,
                 font,
@@ -2726,7 +2731,14 @@ impl OptionsDialog {
         );
         let s = &mut self.s;
         // i18n: Options → Archives: group box title
-        group(ui, o, 16.0, 92.0, 392.0, 259.0, "Archives");
+        // A Mac layout's section captions stand above their sections: Link grabber's, right
+        // under this one, needs room.
+        let h = if crate::theme::mac_layout() {
+            252.0
+        } else {
+            259.0
+        };
+        group(ui, o, 16.0, 92.0, 392.0, h, "Archives");
         winui::checkbox_light(
             ui,
             o + vec2(30.0, 110.0),
@@ -5443,10 +5455,12 @@ fn mac_pages(ui: &mut Ui, o: Pos2, page_o: Pos2, height: f32, page: usize) -> Op
     let font = egui::FontId::proportional(crate::theme::font_size(13.0));
     for (row, (i, label, icon)) in pages.iter().enumerate() {
         let top = o.y + 16.0 + row as f32 * 30.0;
-        let rc = winui::rect(Rect::from_min_max(
+        // In English; `rc` on screen (the sidebar on the right in a right-to-left interface).
+        let en = Rect::from_min_max(
             pos2(o.x + 14.0, top),
             pos2(o.x + MAC_SIDEBAR - 12.0, top + 28.0),
-        ));
+        );
+        let rc = winui::rect(en);
         let sel = *i == page;
         let resp = ui.interact(rc, egui::Id::unique(("opt-page", *i)), Sense::click());
         winui::expose(
@@ -5484,8 +5498,10 @@ fn mac_pages(ui: &mut Ui, o: Pos2, page_o: Pos2, height: f32, page: usize) -> Op
                 ui.memory_mut(|m| m.request_focus(egui::Id::unique(("opt-page", next.0))));
             }
         }
-        let icon_rc =
-            Rect::from_center_size(pos2(rc.left() + 16.0, rc.center().y), vec2(18.0, 18.0));
+        let icon_rc = winui::rect(Rect::from_center_size(
+            pos2(en.left() + 16.0, en.center().y),
+            vec2(18.0, 18.0),
+        ));
         icon.image(true).paint_at(ui, icon_rc);
         let room = rc.width() - 40.0;
         let full = crate::i18n::t(label);
@@ -5493,8 +5509,8 @@ fn mac_pages(ui: &mut Ui, o: Pos2, page_o: Pos2, height: f32, page: usize) -> Op
         winui::text_font(
             &p,
             font.clone(),
-            rc.left() + 32.0,
-            rc.center().y + 5.0,
+            en.left() + 32.0,
+            en.center().y + 5.0,
             &shown,
             LIGHT_TEXT(),
         );
@@ -5710,6 +5726,10 @@ fn header(
     rule_x1: f32,
 ) {
     let p = ui.painter().clone();
+    if crate::theme::mac_layout() {
+        mac_page_title(&p, o, title);
+        return;
+    }
     icon.image(true).paint_at(ui, r(o, 21.0, 54.0, 32.0, 32.0));
     let font = if bold {
         winui::tahoma_bold()
@@ -5718,6 +5738,19 @@ fn header(
     };
     page_title(&p, font, o.x + ink_x, o.y + 69.0, title);
     winui::etched_h(&p, o.x + rule_x0, o.y + 78.0, rule_x1 - rule_x0 + 2.0);
+}
+
+/// A Mac layout's page title, as the Mac's Settings: bold, larger, from the page's left edge,
+/// no icon and no rule (the sidebar already shows the page's icon).
+fn mac_page_title(p: &egui::Painter, o: Pos2, english: &str) {
+    winui::text_font(
+        p,
+        winui::tahoma_title(),
+        o.x + 21.0,
+        o.y + 72.0,
+        crate::i18n::t(english),
+        LIGHT_TEXT(),
+    );
 }
 
 /// A page title, right-aligned as IDM's: English at its measured pen `x`, a translation ending

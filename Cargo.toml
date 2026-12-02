@@ -281,7 +281,12 @@ egui_glow = { git = "https://github.com/anefzaoui/egui.git", rev = "82ba93539645
 egui-wgpu = { git = "https://github.com/anefzaoui/egui.git", rev = "82ba93539645f29f39835a5691b5d4b79433b88e" }
 egui_extras = { git = "https://github.com/anefzaoui/egui.git", rev = "82ba93539645f29f39835a5691b5d4b79433b88e" }
 eframe = { git = "https://github.com/anefzaoui/egui.git", rev = "82ba93539645f29f39835a5691b5d4b79433b88e" }
-winit = { git = "https://github.com/storytold/winit.git", rev = "a517b3846ee8457d84ee4975110bfda6797c44dc" }
+# The Mac fork: storytold's winit commit (a517b38) plus one change, on MiteshYV/winit branch
+# mdm-glass-content-view: winit keeps its window's view instead of reading `contentView` back,
+# so the main window's glass can hold it as Apple documents (unix::glass_window; slipped into
+# the window's frame instead, a light window lost its title bar's layout). Back to storytold's
+# when it has the change.
+winit = { git = "https://github.com/MiteshYV/winit.git", rev = "42d9e65b9472c5410fb2975d64ca82895d07e09f" }
 # wgpu-hal 30.0.1 (the v30.0.1 release commit) with one change: a window's Direct3D 12 swap chain
 # is made with DXGI_SCALING_NONE instead of STRETCH, so while a dialog resizes, Windows shows the
 # last frame unscaled until one of the new size comes, instead of stretching it (#471, by

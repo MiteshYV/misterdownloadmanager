@@ -60,13 +60,8 @@ layout branch checks it, so the Classic look is untouched.
 1. **Install and check build run 46933495465** (`ba043d63`, not published): its `macos`
    artifact holds the DMGs. Check Options, Scheduler, Add URL, Batch, Properties and the
    progress window, light and dark.
-2. **Light-mode main window title (open).** With the glass on, MDM in light mode on a Mac in
-   Dark mode draws the title over the window buttons, cut short ("Mister Dow…"); the glass
-   behind the light toolbar looks grey. Glass off: correct. Dark on Dark: correct. Tried
-   without success: setting the title again, the window's appearance set before the glass goes
-   in (`unix::glass_window`), the glass put in 10 frames later. Guess: `NSGlassEffectView`
-   follows the system's appearance, not the window's. Next test: the Mac itself in Light mode
-   (ask Mitesh first: it is his setting).
+2. **Check the main window's glass on the installed app** (fixed 2026-12-03, see Gotchas →
+   winit fork): light and dark, the title bar, the glass's look, typing, resizing, VoiceOver.
 3. **Left over from the Mac layout check:** the "this computer" server icon (an old Silk
    picture; a new themed icon need breaks the icon-set tests until they're updated), the
    progress window's connection table headers (Windows style), a stray "·" beside General's
@@ -110,6 +105,15 @@ bash tools/installer/build-macos.sh       # the .app and DMGs, as CI builds them
 
 ## Gotchas met so far
 
+- **The main window's glass and the winit fork.** The glass (`unix::glass_window`) is the
+  window's content view and holds winit's view, as Apple documents. That needs winit to keep
+  its own view instead of reading `contentView` back: MiteshYV/winit, branch
+  `mdm-glass-content-view` (one commit on storytold's `a517b38`), pinned in Cargo.toml's
+  `[patch]`. Before, the glass was slipped into the window's frame view, and a light window lost
+  AppKit's `NSTitlebarContainerView`: the title at x=−10, 92 wide, under the window buttons
+  (dark was fine, the system's mode didn't matter). Taking in a newer storytold winit means
+  moving that commit onto it. The title bar, which the glass doesn't reach, is on
+  `NSColor::windowBackgroundColor`.
 - **A local build needs CMake** (`brew install cmake`): BoringSSL (`btls-sys`) is built with
   it. GitHub's runners have it.
 - **Screenshots on the Mac, by script.** `tools/lab/macos/lib.sh` has what it takes: a test

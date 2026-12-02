@@ -772,17 +772,19 @@ pub fn warn_temporary_copy() {
 
 /// macOS: the system's glass behind the main window (Liquid Glass, `[controls] window =
 /// "glass"`): macOS 26's `NSGlassEffectView`, else the frosted `NSVisualEffectView` of earlier
-/// versions. The window was made see-through (lib.rs); its content view, winit's, stays its
-/// content view (winit takes that view to be its own), and the glass goes beside it in the
-/// window's frame view, below it. True when it is there: the main window's own backgrounds are
-/// then drawn see-through (`theme::glassy`). AppKit on the main thread only.
+/// versions. The window was made see-through (lib.rs). The glass becomes the window's content
+/// view and holds winit's view, as Apple documents (winit keeps its view itself, the
+/// MiteshYV/winit change in Cargo.toml). Slipped into the window's frame view instead, a light
+/// window lost its title bar's layout: no NSTitlebarContainerView, the title under the window's
+/// buttons, cut short. True when it is there: the main window's own backgrounds are then drawn
+/// see-through (`theme::glassy`). AppKit on the main thread only.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub fn glass_window() -> bool {
     use objc2::rc::Retained;
     use objc2_app_kit::{
         NSApplication, NSAutoresizingMaskOptions, NSView, NSVisualEffectBlendingMode,
-        NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView, NSWindowOrderingMode,
+        NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
     };
     let Some(mtm) = objc2::MainThreadMarker::new() else {
         return false;
@@ -796,15 +798,12 @@ pub fn glass_window() -> bool {
         tracing::warn!("glass: the main window wasn't found");
         return false;
     };
+    // winit's view, the window's content view until now.
     let Some(content) = window.contentView() else {
         return false;
     };
-    // SAFETY: the content view's superview is the window's frame view, which the window holds
-    // for as long as it is open; it is only used in this call.
-    let Some(frame) = (unsafe { content.superview() }) else {
-        return false;
-    };
-    let glass: Retained<NSView> = match objc2::runtime::AnyClass::get(c"NSGlassEffectView") {
+    let liquid = objc2::runtime::AnyClass::get(c"NSGlassEffectView");
+    let glass: Retained<NSView> = match liquid {
         // SAFETY: NSGlassEffectView (AppKit, macOS 26) is an NSView subclass, and `+new` returns
         // a new, retained instance of it.
         Some(class) => unsafe { objc2::msg_send![class, new] },
@@ -816,15 +815,32 @@ pub fn glass_window() -> bool {
             Retained::into_super(frosted)
         }
     };
-    glass.setFrame(frame.bounds());
-    glass.setAutoresizingMask(
-        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
-    );
-    frame.addSubview_positioned_relativeTo(&glass, NSWindowOrderingMode::Below, Some(&content));
-    let liquid = objc2::runtime::AnyClass::get(c"NSGlassEffectView").is_some();
+    glass.setFrame(content.frame());
+    window.setContentView(Some(&glass));
+    if liquid.is_some() {
+        // SAFETY: `contentView` is NSGlassEffectView's NSView property: it holds the view and
+        // sizes it to itself.
+        let () = unsafe { objc2::msg_send![&*glass, setContentView: &*content] };
+    } else {
+        content.setFrame(glass.bounds());
+        content.setAutoresizingMask(
+            NSAutoresizingMaskOptions::ViewWidthSizable
+                | NSAutoresizingMaskOptions::ViewHeightSizable,
+        );
+        glass.addSubview(&content);
+    }
+    // The keys go to winit's view, as before.
+    window.makeFirstResponder(Some(&content));
+    // The title bar, which the glass doesn't reach, on the system's window colour (it follows
+    // the window's mode): on the see-through window's clear colour it was black.
+    window.setBackgroundColor(Some(&objc2_app_kit::NSColor::windowBackgroundColor()));
     tracing::info!(
         "glass behind the main window: {}",
-        if liquid { "Liquid Glass" } else { "frosted" }
+        if liquid.is_some() {
+            "Liquid Glass"
+        } else {
+            "frosted"
+        }
     );
     crate::theme::set_glass(true);
     true

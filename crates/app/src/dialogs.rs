@@ -276,6 +276,47 @@ pub fn follow_scale(ctx: &egui::Context, vid: ViewportId, key: egui::Id, shown: 
     changed
 }
 
+/// macOS: a dialog's (and the progress window's) title bar in its mode, and in a Mac layout of
+/// one piece with its background `bg` (unix::dialog_title_bar), once the window titled `title`
+/// is there and again when the mode changes. Call every frame; `open` = false once it's gone, so
+/// a window opened again (a new window) is set again. Elsewhere nothing: the system's own bar.
+pub fn mac_title_bar(
+    ctx: &egui::Context,
+    key: egui::Id,
+    title: &str,
+    open: bool,
+    bg: egui::Color32,
+) {
+    #[cfg(target_os = "macos")]
+    {
+        let bar = key.with("mac-title-bar");
+        if !open {
+            ctx.data_mut(|d| d.remove::<bool>(bar));
+            return;
+        }
+        if crate::offscreen() {
+            return;
+        }
+        let dark = crate::theme::dark_surface();
+        if ctx.data(|d| d.get_temp::<bool>(bar)) != Some(dark) {
+            // False until the window is there under this title (the progress window's changes
+            // with its percentage, and reaches AppKit a frame later): tried again next frame.
+            if crate::unix::dialog_title_bar(
+                &crate::i18n::os_text(title),
+                dark,
+                crate::theme::mac_layout(),
+                bg,
+            ) {
+                ctx.data_mut(|d| d.insert_temp(bar, dark));
+            } else {
+                ctx.request_repaint();
+            }
+        }
+    }
+    #[cfg(not(target_os = "macos"))]
+    let _ = (ctx, key, title, open, bg);
+}
+
 /// Window chrome shared by every dialog and the progress window: the caption's theme, and when
 /// the window may be seen. winit gives a new window the *system* theme, so windows are created
 /// hidden (`hidden_builder`), get their theme on the first frame and are shown on the next,
@@ -738,30 +779,7 @@ fn dialog_window<T>(
             }
         }
     }
-    // macOS: the title bar in the dialog's mode, and in a Mac layout of one piece with it
-    // (unix::dialog_title_bar), once the window is there and again when the mode changes.
-    #[cfg(target_os = "macos")]
-    if matches!(out, Outcome::Open) && !crate::offscreen() {
-        let dark = crate::theme::dark_surface();
-        let bar = key.with("mac-title-bar");
-        if ctx.data(|d| d.get_temp::<bool>(bar)) != Some(dark) {
-            if crate::unix::dialog_title_bar(
-                &crate::i18n::os_text(title),
-                dark,
-                crate::theme::mac_layout(),
-                bg,
-            ) {
-                ctx.data_mut(|d| d.insert_temp(bar, dark));
-            } else {
-                ctx.request_repaint();
-            }
-        }
-    }
-    // A window opened again is a new window: its title bar is set again.
-    #[cfg(target_os = "macos")]
-    if !matches!(out, Outcome::Open) {
-        ctx.data_mut(|d| d.remove::<bool>(key.with("mac-title-bar")));
-    }
+    mac_title_bar(ctx, key, title, matches!(out, Outcome::Open), bg);
     let activate = dialog_activates_on_open(kind);
     keep_theme(
         ctx,

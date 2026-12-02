@@ -703,6 +703,7 @@ impl Progress {
         if closing {
             self.taskbar.set_window(0);
         }
+        crate::dialogs::mac_title_bar(ctx, key, &title_now, !closing, winui::BG());
         crate::dialogs::keep_theme(
             ctx,
             vid,

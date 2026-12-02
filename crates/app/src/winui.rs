@@ -1494,6 +1494,9 @@ pub struct RowList {
     pending: bool,
     /// Wheel travel not yet a whole row.
     wheel: f32,
+    /// Drawn as a Mac sidebar (`chrome::sidebar`'s look): a rounded panel, no frame, the chosen
+    /// row on a rounded band in the text's colour (the Scheduler's queues in a Mac layout).
+    pub sidebar: bool,
 }
 
 impl RowList {
@@ -1674,8 +1677,13 @@ pub fn row_list(
     let mut ev = RowEvents::default();
     let id = widget_id(ui, ("row-list", id));
     let p = ui.painter().clone();
-    solid(&p, rc, FIELD_EDGE());
-    p.rect_filled(rc.shrink(1.0), 0.0, FIELD());
+    let c = crate::theme::colors();
+    if st.sidebar {
+        p.rect_filled(rc, 10.0, c.toolbar_hot_faint);
+    } else {
+        solid(&p, rc, FIELD_EDGE());
+        p.rect_filled(rc.shrink(1.0), 0.0, FIELD());
+    }
     // Laid out in English, made where it is on screen.
     let inner = rect(rc).shrink(1.0);
     let page = (((inner.height() - 2.0) / row_h).floor() as usize).max(1);
@@ -1800,6 +1808,12 @@ pub fn row_list(
         let selected = st.selected == Some(i);
         let fill = if !in_view {
             None
+        } else if st.sidebar {
+            match State::of(&r, true) {
+                _ if selected => Some(c.toolbar_pressed),
+                State::Normal => None,
+                _ => Some(c.toolbar_hot_faint),
+            }
         } else if selected && focused {
             Some(ROW_SELECTED())
         } else if selected {
@@ -1807,14 +1821,17 @@ pub fn row_list(
         } else {
             // Hot, and pressed lighter still on a dark field (subtle_fill's pressed grey was the
             // dark field's own).
-            let c = crate::theme::colors();
             match State::of(&r, true) {
                 State::Pressed => Some(c.row_pressed),
                 state => subtle_fill(state, c),
             }
         };
         if let Some(f) = fill {
-            clip.rect_filled(rect(row), 0.0, f);
+            if st.sidebar {
+                clip.rect_filled(rect(row.shrink2(vec2(6.0, 1.0))), 7.0, f);
+            } else {
+                clip.rect_filled(rect(row), 0.0, f);
+            }
         }
         // A screen reader moving the focus to a row (#1190) selects it, as a click does, and
         // gives the list the keys.
@@ -1844,7 +1861,7 @@ pub fn row_list(
         }
         let mut look = RowLook {
             selected,
-            ink: if selected && focused {
+            ink: if selected && focused && !st.sidebar {
                 SELECTION_TEXT()
             } else {
                 TEXT()
@@ -6251,7 +6268,8 @@ pub fn tabs_light(
         rc.bottom() - 2.0,
     );
     if mac {
-        let pane = rect(Rect::from_min_max(pos2(l, t + 2.0), pos2(rr, b)));
+        // `rc` is on screen already (mirrored once, in a right-to-left interface).
+        let pane = Rect::from_min_max(pos2(l, t + 2.0), pos2(rr, b));
         p.rect_filled(pane, 10.0, LIGHT_PAGE());
         p.rect_stroke(
             pane,

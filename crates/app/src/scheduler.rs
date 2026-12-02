@@ -381,16 +381,30 @@ impl Scheduler {
         let p = ui.painter().clone();
 
         // ---- left pane ----------------------------------------------------------------
-        let clock = r(o, 11.0, 7.0, 32.0, 32.0);
-        Icon::Scheduler.image(true).paint_at(ui, clock);
-        // i18n: plural noun: label above the list of queues
-        text(
-            &p,
-            o.x + 74.0,
-            o.y + 34.0,
-            crate::i18n::t("Queues"),
-            LIGHT_TEXT(),
-        );
+        // A Mac layout: the queues as a Mac sidebar (as the main window's), under a small grey
+        // heading; no clock, no line between the panes.
+        let mac = crate::theme::mac_layout();
+        if mac {
+            winui::text_font(
+                &p,
+                egui::FontId::proportional(crate::theme::font_size(11.0)),
+                o.x + 19.0,
+                o.y + 36.0,
+                crate::i18n::t("Queues"),
+                winui::MUTED(),
+            );
+        } else {
+            let clock = r(o, 11.0, 7.0, 32.0, 32.0);
+            Icon::Scheduler.image(true).paint_at(ui, clock);
+            // i18n: plural noun: label above the list of queues
+            text(
+                &p,
+                o.x + 74.0,
+                o.y + 34.0,
+                crate::i18n::t("Queues"),
+                LIGHT_TEXT(),
+            );
+        }
         let tree = r(o, 11.0, 44.0, 173.0, 379.0 + DY);
         let delete_key = self.tree(ui, icons, tree);
         // The bottom row (the queue's buttons under the tree, the window's beside it), each as
@@ -440,7 +454,9 @@ impl Scheduler {
         } else {
             442.0 + DY
         };
-        winui::etched_v(&p, o.x + 197.0, o.y + 11.0, line_h);
+        if !mac {
+            winui::etched_v(&p, o.x + 197.0, o.y + 11.0, line_h);
+        }
 
         // ---- right pane ---------------------------------------------------------------
         let on_queue = self.selected < self.queues.len();
@@ -569,12 +585,20 @@ impl Scheduler {
         self.tree_rows.selected = Some(self.selected);
         // Named for screen readers (#102), as the tree's caption reads.
         self.tree_rows.name = crate::i18n::t("Queues");
+        // A Mac layout: the main window's sidebar rows (30 points, the theme's icons).
+        let mac = crate::theme::mac_layout();
+        self.tree_rows.sidebar = mac;
+        let (row_h, icon_x, text_x) = if mac {
+            (30.0, 14.0, 40.0)
+        } else {
+            (16.0, 4.0, 24.0)
+        };
         let ev = winui::row_list(
             ui,
             "sched-tree",
             rc,
             n,
-            16.0,
+            row_h,
             &mut self.tree_rows,
             |ui, clip, i, row, look| {
                 let (label, icon) = match queues.get(i) {
@@ -585,17 +609,22 @@ impl Scheduler {
                     None => (crate::i18n::t(LIMITS_LABEL), "folder_delete"),
                 };
                 look.name = label.to_owned();
+                let key = match (mac, queues.get(i)) {
+                    (true, Some(_)) => IconKey::Themed("cat-queues", icon),
+                    (true, None) => IconKey::Themed("st-paused", icon),
+                    (false, _) => IconKey::Silk(icon),
+                };
                 icons.paint_in(
                     ui,
                     clip,
-                    IconKey::Silk(icon),
-                    pos2(row.left() + 4.0, row.top()),
+                    key,
+                    pos2(row.left() + icon_x, row.top() + (row_h - 16.0) / 2.0),
                 );
                 winui::fit(
                     ui,
                     clip,
-                    row.left() + 24.0,
-                    row.top() + 11.0,
+                    row.left() + text_x,
+                    row.top() + row_h / 2.0 + if mac { 4.5 } else { 3.0 },
                     label,
                     look.ink,
                     row.right() - 3.0,

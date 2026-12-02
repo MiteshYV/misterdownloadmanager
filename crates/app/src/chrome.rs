@@ -1407,6 +1407,14 @@ pub fn popup_viewport(title: &str) -> egui::ViewportBuilder {
         .with_always_on_top()
         // Hidden until styled, then shown (show_popup).
         .with_visible(!cfg!(windows))
+        // macOS with the glass (Liquid Glass): see-through, the menu's glass behind it
+        // (style_popup, unix::glass_menu).
+        .with_transparent(cfg!(target_os = "macos") && crate::theme::glass())
+}
+
+/// Whether menus are drawn on the system's menu glass: macOS with the main window's glass.
+fn glass_menus() -> bool {
+    cfg!(target_os = "macos") && crate::theme::glass()
 }
 
 /// Call first in the pass of a borderless window titled `title` (made with [`popup_viewport`]),
@@ -1435,7 +1443,20 @@ pub fn style_popup(title: &str, look: PopupLook) -> bool {
         };
         crate::win32::popup_window(title, kind)
     }
-    #[cfg(not(windows))]
+    // macOS with the glass: a menu on the system's menu material, rounded, with its shadow,
+    // as the menu bar's menus (once per window; it is shown already).
+    #[cfg(target_os = "macos")]
+    {
+        if look == PopupLook::Menu && glass_menus() {
+            crate::unix::glass_menu(
+                &crate::i18n::os_text(title),
+                crate::theme::metrics().flyout_radius,
+                crate::theme::dark_surface(),
+            );
+        }
+        false
+    }
+    #[cfg(not(any(windows, target_os = "macos")))]
     false
 }
 
@@ -1677,15 +1698,24 @@ fn popup_level<C: Clone>(
         // arrow on the left pointing left.
         let _surface = winui::Surface::enter(o.x, o.x + w);
         let rtl = winui::rtl();
-        // Body; Windows 11 rounds the window and draws the border and shadow (style_popup).
-        fill(
-            &painter,
-            o.x,
-            o.y,
-            o.x + w - 1.0,
-            o.y + size.y - 1.0,
-            POPUP_BG(),
-        );
+        // Body; Windows 11 rounds the window and draws the border and shadow (style_popup). On
+        // the Mac's menu glass, a light veil of the menu's colour, rounded as the glass is.
+        if glass_menus() {
+            painter.rect_filled(
+                Rect::from_min_size(o, size),
+                crate::theme::metrics().flyout_radius,
+                POPUP_BG().gamma_multiply(0.55),
+            );
+        } else {
+            fill(
+                &painter,
+                o.x,
+                o.y,
+                o.x + w - 1.0,
+                o.y + size.y - 1.0,
+                POPUP_BG(),
+            );
+        }
         // Where the pointer is, or was on this pass: a tap on a touch screen ends with the pointer
         // gone (egui-winit lets go of it as the finger lifts, so nothing stays lit), in the very
         // pass that releases it, where the hover position is none and no item was chosen (#733).
@@ -1767,8 +1797,9 @@ fn popup_level<C: Clone>(
                     crate::theme::metrics().menu_item_radius,
                     POPUP_HOVER(),
                 );
-            } else {
-                // Spec: an item's normal background is one level lighter than the padding.
+            } else if !glass_menus() {
+                // Spec: an item's normal background is one level lighter than the padding (on
+                // the Mac's menu glass, none: the glass shows through, as in the system's menus).
                 fill(
                     &painter,
                     slot.left(),

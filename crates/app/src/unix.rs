@@ -850,6 +850,75 @@ pub fn glass_window() -> bool {
     true
 }
 
+/// macOS: the menu window titled `title` (chrome::popup, made see-through) on the system's menu
+/// material, as the menu bar's menus: an `NSVisualEffectView` holding winit's view (the
+/// MiteshYV/winit change keeps winit's view its own), corners of `radius` points, the window's
+/// shadow, in the app's mode (`dark`; else the material was the system's, a grey menu in a
+/// light app on a dark system). The material once per window; the mode on every call (cheap,
+/// and it follows a change). AppKit on the main thread.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn glass_menu(title: &str, radius: f32, dark: bool) {
+    use objc2::ClassType;
+    use objc2::runtime::AnyObject;
+    use objc2_app_kit::{
+        NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
+        NSApplication, NSAutoresizingMaskOptions, NSColor, NSVisualEffectBlendingMode,
+        NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
+    };
+    let Some(mtm) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let app = NSApplication::sharedApplication(mtm);
+    let Some(window) = app
+        .windows()
+        .iter()
+        .find(|w| w.title().to_string() == title)
+    else {
+        return;
+    };
+    // SAFETY: AppKit's appearance names are constant NSStrings, there for the process's life.
+    let name = unsafe {
+        if dark {
+            NSAppearanceNameDarkAqua
+        } else {
+            NSAppearanceNameAqua
+        }
+    };
+    window.setAppearance(NSAppearance::appearanceNamed(name).as_deref());
+    let Some(content) = window.contentView() else {
+        return;
+    };
+    if objc2_foundation::NSObjectProtocol::isKindOfClass(&*content, NSVisualEffectView::class()) {
+        return;
+    }
+    let menu = NSVisualEffectView::new(mtm);
+    menu.setMaterial(NSVisualEffectMaterial::Menu);
+    menu.setBlendingMode(NSVisualEffectBlendingMode::BehindWindow);
+    menu.setState(NSVisualEffectState::Active);
+    menu.setFrame(content.frame());
+    menu.setWantsLayer(true);
+    // SAFETY: a layer-backed view's `layer` is its CALayer, whose `cornerRadius` (CGFloat) and
+    // `masksToBounds` (BOOL) round it and what it holds.
+    unsafe {
+        let layer: Option<objc2::rc::Retained<AnyObject>> = objc2::msg_send![&*menu, layer];
+        if let Some(layer) = layer {
+            let () = objc2::msg_send![&*layer, setCornerRadius: f64::from(radius)];
+            let () = objc2::msg_send![&*layer, setMasksToBounds: true];
+        }
+    }
+    window.setOpaque(false);
+    window.setBackgroundColor(Some(&NSColor::clearColor()));
+    window.setContentView(Some(&menu));
+    content.setFrame(menu.bounds());
+    content.setAutoresizingMask(
+        NSAutoresizingMaskOptions::ViewWidthSizable | NSAutoresizingMaskOptions::ViewHeightSizable,
+    );
+    menu.addSubview(&content);
+    window.setHasShadow(true);
+    window.invalidateShadow();
+}
+
 /// The main window's title bar height in points when its glass reaches behind it, else 0.
 #[cfg(target_os = "macos")]
 static TITLE_BAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);

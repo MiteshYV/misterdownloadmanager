@@ -2013,12 +2013,18 @@ impl Progress {
 /// The segment bar as a piece map: a column is filled when the pieces under it are there.
 fn piece_bar(p: &egui::Painter, o: Pos2, pieces: &[bool]) {
     let (x0, y0) = (o.x + 17.0, o.y + 249.0);
-    let border = crate::theme::colors().segment_border;
-    fill(p, x0, y0, x0 + 512.0, y0, border);
-    fill(p, x0, y0 + 14.0, x0 + 512.0, y0 + 14.0, border);
-    fill(p, x0, y0, x0, y0 + 14.0, border);
-    fill(p, x0 + 512.0, y0, x0 + 512.0, y0 + 14.0, border);
+    if !crate::theme::mac_layout() {
+        let border = crate::theme::colors().segment_border;
+        fill(p, x0, y0, x0 + 512.0, y0, border);
+        fill(p, x0, y0 + 14.0, x0 + 512.0, y0 + 14.0, border);
+        fill(p, x0, y0, x0, y0 + 14.0, border);
+        fill(p, x0 + 512.0, y0, x0 + 512.0, y0 + 14.0, border);
+    }
     let ix = o.x + 18.0;
+    let mac = crate::theme::mac_layout();
+    if mac {
+        mac_track(p, x0, y0);
+    }
     // Runs of equal columns, painted as one rectangle per row.
     let have = |c: usize| {
         if pieces.is_empty() {
@@ -2034,6 +2040,13 @@ fn piece_bar(p: &egui::Painter, o: Pos2, pieces: &[bool]) {
         let mut e = c;
         while e + 1 < 511 && have(e + 1) == on {
             e += 1;
+        }
+        if mac {
+            if on {
+                mac_part(p, ix + c as f32, ix + e as f32, y0);
+            }
+            c = e + 1;
+            continue;
         }
         for (row, cols) in seg_rows().enumerate() {
             let v = if on { cols.1 } else { cols.0 };
@@ -2372,6 +2385,10 @@ fn segment_columns(start: u64, done: f64, total: u64, width: f64) -> Option<(f32
 /// `segments`: each one's start and bytes done, as drawn ([`Glide`]).
 fn segment_bar(p: &egui::Painter, o: Pos2, item: &Item, segments: &[(u64, f64)]) {
     let (x0, y0) = (o.x + 17.0, o.y + 249.0);
+    if crate::theme::mac_layout() {
+        mac_segment_bar(p, x0, y0, item, segments);
+        return;
+    }
     let border = crate::theme::colors().segment_border;
     fill(p, x0, y0, x0 + 512.0, y0, border);
     fill(p, x0, y0 + 14.0, x0 + 512.0, y0 + 14.0, border);
@@ -2412,6 +2429,51 @@ fn segment_bar(p: &egui::Painter, o: Pos2, item: &Item, segments: &[(u64, f64)])
         }
         run(sx, sx, 2);
     }
+}
+
+/// [`segment_bar`] in a Mac layout: the download bar's rounded track (`winui::meter`'s colours),
+/// each connection's part in its fill, a faint tick where each connection starts; the classic
+/// bar's columns, from English (`x0`, `y0`).
+fn mac_segment_bar(p: &egui::Painter, x0: f32, y0: f32, item: &Item, segments: &[(u64, f64)]) {
+    mac_track(p, x0, y0);
+    let Some(total) = item.size.filter(|t| *t > 0) else {
+        return;
+    };
+    let ix = x0 + 1.0;
+    let tick = crate::theme::colors().meter_fill.gamma_multiply(0.45);
+    let col = |v: f64| (v / total as f64 * 511.0).floor() as f32;
+    for &(start, done) in segments {
+        let sx = ix + col(start as f64);
+        fill(p, sx, y0 + 3.0, sx, y0 + 11.0, tick);
+        if let Some((a, b)) = segment_columns(start, done, total, 511.0) {
+            mac_part(p, ix + a, ix + b, y0);
+        }
+    }
+}
+
+/// The Mac layout's segment and piece bars' track, 513 × 15 from English (`x0`, `y0`).
+fn mac_track(p: &egui::Painter, x0: f32, y0: f32) {
+    let c = crate::theme::colors();
+    let track = winui::rect(egui::Rect::from_min_size(
+        egui::pos2(x0, y0),
+        vec2(513.0, 15.0),
+    ));
+    p.rect_filled(track, 5.0, c.meter_track);
+    p.rect_stroke(
+        track,
+        5.0,
+        egui::Stroke::new(1.0, c.meter_edge),
+        egui::StrokeKind::Inside,
+    );
+}
+
+/// A filled run of English columns `a` ..= `b` on [`mac_track`]'s track at `y0`.
+fn mac_part(p: &egui::Painter, a: f32, b: f32, y0: f32) {
+    let part = winui::rect(egui::Rect::from_min_max(
+        egui::pos2(a, y0 + 2.0),
+        egui::pos2(b + 1.0, y0 + 13.0),
+    ));
+    p.rect_filled(part, 3.0, crate::theme::colors().meter_fill);
 }
 
 /// What the Pause button does (`pause_button` says it): resume a stopped download, keep an

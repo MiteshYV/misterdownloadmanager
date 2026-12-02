@@ -2288,6 +2288,11 @@ pub fn field_frame(p: &Painter, rc: Rect, look: FieldLook) {
         Stroke::new(crate::theme::metrics().border, border),
         StrokeKind::Inside,
     );
+    // The Mac layout's fields are plain capsules: a straight line along the bottom cut across
+    // their round ends (focus there is the theme's ring, `focus_bottom`).
+    if crate::theme::mac_layout() {
+        return;
+    }
     hline(
         p,
         rc.left() + radius,

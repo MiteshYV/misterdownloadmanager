@@ -1,7 +1,8 @@
 # Hand-off: the Mac fork, for a new session (VS Code)
 
 This is where the Mac-native fork of Mister Download Manager stands. Written on 2026-12-01 at
-the end of a Claude session on claude.ai. Read this file first, then `docs/mac-fork/README.md`.
+the end of a Claude session on claude.ai, brought up to date on 2026-12-02 (a VS Code session).
+Read this file first, then `docs/mac-fork/README.md`.
 
 ## The project
 
@@ -36,6 +37,12 @@ the end of a Claude session on claude.ai. Read this file first, then `docs/mac-f
 
 | Commit | What |
 |---|---|
+| `ba043d63` | CHANGELOG: the dialogs, Options and Scheduler bullets. |
+| `db598bda` | Progress window: the connection and piece bars on the download bar's rounded track. |
+| `ea050f0b` | Scheduler's queues as a Mac sidebar (`RowList::sidebar`, a look of `winui::row_list`). Fixed: in right-to-left the light tabs' card was mirrored twice and covered the queue list. |
+| `dc96f5ee` | Options pages titled as Mac Settings (bold, leading, no icon or rule); sections drawn under their captions (`winui::group_box`). Fixed: in right-to-left the page sidebar's labels were drawn over the page. |
+| `02880c53` | The progress window's title bar in its mode, on its background (`dialogs::mac_title_bar`, shared with the dialogs). |
+| `aecd3fa1` | Text fields without the Windows 11 bottom line. |
 | `19a6c76e` | Options laid out like Mac Settings: page sidebar with icons, the page on a rounded card, window wider and shorter. Rounded section boxes. Scheduler and other light tabs drawn as capsules over a card. Quarantine's own empty view. Cut-off "Customize MDM menu items…" line fixed. Browsers list shows 2 whole rows. |
 | `d8f7b4a3` | Dialog title bars follow the theme's mode, and in Liquid Glass sit on the dialog's own background (`unix::dialog_title_bar`). Toolbar title area has a fixed width, so buttons stay put. Check-box corners 3.5 (they looked round). |
 | `43098f71` | The Liquid Glass Mac layout. Toolbar: view title + count, icon buttons in glass capsules, a search field that opens Find. Sidebar: Library / Categories / Queues / Safety → Quarantine, with counts. List as a rounded glass card: two-line rows, 5 columns once (`mac_columns_set`). Capsule buttons with no underline. |
@@ -50,20 +57,23 @@ layout branch checks it, so the Classic look is untouched.
 
 ## Next steps (in order)
 
-1. **Install and check build run 46486685144.** It is green; its `macos` artifact (about
-   106 MB) holds both DMGs. On the Mac, open Options (every page), Scheduler, Add URL, Find
-   and Quarantine, in light and dark. Last check found: Options pages still use the
-   original's tight inner layout; Scheduler's queue list is the old boxed list. Without an
-   artifact, build locally (below).
-2. **Fix what that check finds.** Likely candidates:
-   - the inner spacing of the Options pages;
-   - Scheduler's queue list as a sidebar;
-   - other dialogs (Properties, download progress, Add batch) in the Mac layout.
-3. **CHANGELOG.** The 0.5.202 section describes `43098f71` but not `d8f7b4a3` / `19a6c76e`.
-   Add those.
+1. **Install and check build run 46933495465** (`ba043d63`, not published): its `macos`
+   artifact holds the DMGs. Check Options, Scheduler, Add URL, Batch, Properties and the
+   progress window, light and dark.
+2. **Light-mode main window title (open).** With the glass on, MDM in light mode on a Mac in
+   Dark mode draws the title over the window buttons, cut short ("Mister Dow…"); the glass
+   behind the light toolbar looks grey. Glass off: correct. Dark on Dark: correct. Tried
+   without success: setting the title again, the window's appearance set before the glass goes
+   in (`unix::glass_window`), the glass put in 10 frames later. Guess: `NSGlassEffectView`
+   follows the system's appearance, not the window's. Next test: the Mac itself in Light mode
+   (ask Mitesh first: it is his setting).
+3. **Left over from the Mac layout check:** the "this computer" server icon (an old Silk
+   picture; a new themed icon need breaks the icon-set tests until they're updated), the
+   progress window's connection table headers (Windows style), a stray "·" beside General's
+   browser list, Quarantine not yet checked (it's a sidebar view, `/show` can't open it).
 4. **Publish 0.5.202, only when Mitesh says yes.** In Actions → Release, click Run workflow
    on `mac-native` and tick "Publish a release". From a Mac with his own git credentials,
-   pushing the tag `v0.5.202` also works (the claude.ai session couldn't push tags).
+   pushing the tag `v0.5.202` also works.
 5. **Optional, not chosen yet:**
    - Apple Developer ID signing and notarization (today macOS warns on first open);
    - the weekly upstream check needs Settings → Actions → "Allow GitHub Actions to create
@@ -99,6 +109,20 @@ bash tools/installer/build-macos.sh       # the .app and DMGs, as CI builds them
   docker image and no pages.
 
 ## Gotchas met so far
+
+- **A local build needs CMake** (`brew install cmake`): BoringSSL (`btls-sys`) is built with
+  it. GitHub's runners have it.
+- **Screenshots on the Mac, by script.** `tools/lab/macos/lib.sh` has what it takes: a test
+  copy of MDM with its own data folder (`mdm_settings`, `mdm_start`), the lab server
+  (`target/debug/labserver`), windows opened with `/show`, `shoot <window id>`. The language
+  is the settings' `"language"` (`de`, `ar` for right to left). Options stays open on Escape:
+  switch its pages with `/show options:<page>` and shoot the same window.
+- **One test fails on Mitesh's Mac** (most runs, not on GitHub's runners):
+  `unix::host_copy_tests::the_helper_is_replaced_while_a_browser_runs_it`. macOS kills a copy of
+  `/bin/sh` in a temporary folder (exit 137) and the test needs that copy to run. Not fixed.
+- **Right to left:** `winui::r` and `winui::rect` give a rect on screen (mirrored); the
+  `*_l` helpers (`fill_l`, `text_font`) take English coordinates and mirror them. Mirroring a
+  screen rect again draws it on the wrong side: both RTL bugs above were that.
 
 - **GitHub's macOS arm64 runners are often short.** The `macos` job then fails after 15 min
   with "not acquired". Wait for the Windows jobs to finish, then run

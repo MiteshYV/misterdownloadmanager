@@ -831,9 +831,13 @@ pub fn glass_window() -> bool {
     }
     // The keys go to winit's view, as before.
     window.makeFirstResponder(Some(&content));
-    // The title bar, which the glass doesn't reach, on the system's window colour (it follows
-    // the window's mode): on the see-through window's clear colour it was black.
-    window.setBackgroundColor(Some(&objc2_app_kit::NSColor::windowBackgroundColor()));
+    // The title bar's height: the content reaches behind it (lib.rs), and the main window's
+    // layout starts under it (app.rs `drawn_caption`).
+    let bar = window.frame().size.height - window.contentLayoutRect().size.height;
+    TITLE_BAR.store(
+        (bar.max(0.0) as f32).to_bits(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
     tracing::info!(
         "glass behind the main window: {}",
         if liquid.is_some() {
@@ -844,6 +848,55 @@ pub fn glass_window() -> bool {
     );
     crate::theme::set_glass(true);
     true
+}
+
+/// The main window's title bar height in points when its glass reaches behind it, else 0.
+#[cfg(target_os = "macos")]
+static TITLE_BAR: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
+
+/// macOS: how tall the band at the top of the main window is that its title bar takes (the
+/// glass window's content reaches behind it), in points; 0 without the glass.
+#[cfg(target_os = "macos")]
+pub fn title_bar_height() -> f32 {
+    f32::from_bits(TITLE_BAR.load(std::sync::atomic::Ordering::Relaxed))
+}
+
+/// macOS: a double-click on the main window's title bar does what the system's setting says
+/// (Desktop & Dock → Double-click a window's title bar to: Zoom, Minimize, or nothing), as on
+/// any window's own title bar.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+pub fn title_bar_double_click() {
+    use objc2::rc::Retained;
+    use objc2::runtime::AnyObject;
+    use objc2_app_kit::NSApplication;
+    use objc2_foundation::NSString;
+    let Some(mtm) = objc2::MainThreadMarker::new() else {
+        return;
+    };
+    let Some(window) = NSApplication::sharedApplication(mtm)
+        .windows()
+        .iter()
+        .find(|w| w.title().to_string() == crate::MAIN_TITLE)
+    else {
+        return;
+    };
+    let key = NSString::from_str("AppleActionOnDoubleClick");
+    let action = objc2::runtime::AnyClass::get(c"NSUserDefaults").and_then(|class| {
+        // SAFETY: `+standardUserDefaults` returns the shared NSUserDefaults (autoreleased), and
+        // `-stringForKey:` an NSString or nil, both as Foundation documents them.
+        let defaults: Option<Retained<AnyObject>> =
+            unsafe { objc2::msg_send![class, standardUserDefaults] };
+        let value: Option<Retained<NSString>> =
+            unsafe { objc2::msg_send![&*defaults?, stringForKey: &*key] };
+        value.map(|s| s.to_string())
+    });
+    match action.as_deref() {
+        Some("Minimize") => window.performMiniaturize(None),
+        Some("None") => {}
+        // "Maximize" (the system's name for Zoom) and the default.
+        _ => window.performZoom(None),
+    }
 }
 
 /// macOS: a dialog's title bar as the dialog (#mac-fork): the window titled `title` takes the

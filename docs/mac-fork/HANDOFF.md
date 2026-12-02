@@ -112,8 +112,12 @@ bash tools/installer/build-macos.sh       # the .app and DMGs, as CI builds them
   `[patch]`. Before, the glass was slipped into the window's frame view, and a light window lost
   AppKit's `NSTitlebarContainerView`: the title at x=−10, 92 wide, under the window buttons
   (dark was fine, the system's mode didn't matter). Taking in a newer storytold winit means
-  moving that commit onto it. The title bar, which the glass doesn't reach, is on
-  `NSColor::windowBackgroundColor`.
+  moving that commit onto it. The window's content reaches behind its see-through title bar
+  (`with_fullsize_content_view`, `with_titlebar_shown(false)` in lib.rs), so the glass covers
+  the whole window; the main window's layout starts under a title-bar-high band that moves the
+  window when dragged and zooms or minimizes on a double-click, as the system's setting says
+  (`drawn_caption` in app.rs, `unix::title_bar_height`). Don't give the window an opaque
+  background colour: the glass shows it instead of the desktop (flat, no longer see-through).
 - **A local build needs CMake** (`brew install cmake`): BoringSSL (`btls-sys`) is built with
   it. GitHub's runners have it.
 - **Screenshots on the Mac, by script.** `tools/lab/macos/lib.sh` has what it takes: a test

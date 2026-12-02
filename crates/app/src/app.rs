@@ -11753,7 +11753,29 @@ impl App {
             }
             egui::Rect::from_min_max(egui::pos2(full.min.x, full.min.y + CAPTION_H), full.max)
         }
-        #[cfg(not(windows))]
+        // macOS with the glass: the content reaches behind the system's see-through title bar
+        // (lib.rs), so the layout starts under it, and the band moves the window as a title bar
+        // does: dragged, it moves it; double-clicked, the system's setting (zoom or minimize).
+        #[cfg(target_os = "macos")]
+        {
+            let band = crate::unix::title_bar_height();
+            if band <= 0.0 {
+                return full;
+            }
+            let rect = egui::Rect::from_min_size(full.min, egui::vec2(full.width(), band));
+            let resp = ui.interact(
+                rect,
+                egui::Id::unique("mac-title-bar"),
+                egui::Sense::click_and_drag(),
+            );
+            if resp.double_clicked() {
+                crate::unix::title_bar_double_click();
+            } else if resp.drag_started_by(egui::PointerButton::Primary) {
+                ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+            }
+            egui::Rect::from_min_max(egui::pos2(full.min.x, full.min.y + band), full.max)
+        }
+        #[cfg(not(any(windows, target_os = "macos")))]
         {
             let _ = ui;
             full

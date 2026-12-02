@@ -631,7 +631,12 @@ fn app() -> eframe::Result {
     let glass = theme::wants_glass(&theme::startup_id(&loaded.settings.theme)) && !offscreen();
     #[cfg(target_os = "macos")]
     if glass {
-        viewport = viewport.with_transparent(true);
+        // The content (the glass, unix::glass_window) reaches behind the title bar, which is
+        // see-through: the glass covers the whole window, as the system's own glass windows.
+        viewport = viewport
+            .with_transparent(true)
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false);
     }
     if offscreen() {
         viewport = viewport.with_position(offscreen_at());

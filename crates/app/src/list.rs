@@ -57,6 +57,18 @@ themed! {
     FILTER_ON => accent;
 }
 
+/// A Mac layout's card of glass with round corners at `rc` (on screen): the list's, and the
+/// preview pane's beside it.
+pub fn mac_card(p: &egui::Painter, rc: Rect) {
+    p.rect_filled(rc, 12.0, crate::theme::glassy(BG(), 0.6));
+    p.rect_stroke(
+        rc,
+        12.0,
+        egui::Stroke::new(1.0, FRAME().gamma_multiply(0.6)),
+        egui::StrokeKind::Inside,
+    );
+}
+
 /// Columns, by their fixed data slot in [`Row::cells`]: IDM's eight, then the user's additions:
 /// "Added" (2026-10-30: when the download was added; sorts in order of addition), "Source"
 /// (D-014: a Web or Torrent chip, first by default), and a torrent's "Peers" and "Share ratio"
@@ -662,13 +674,7 @@ pub fn show(
     // inset from its edge; otherwise Windows' list view, framed and square.
     let mac = crate::theme::mac_layout();
     let inset = if mac {
-        p.rect_filled(screen(outer), 12.0, crate::theme::glassy(BG(), 0.6));
-        p.rect_stroke(
-            screen(outer),
-            12.0,
-            egui::Stroke::new(1.0, FRAME().gamma_multiply(0.6)),
-            egui::StrokeKind::Inside,
-        );
+        mac_card(&p, screen(outer));
         8.0
     } else {
         winui::solid(&p, screen(outer), FRAME());
@@ -1679,7 +1685,14 @@ fn status_bar(x0: f32, x1: f32, top: f32) -> Option<Rect> {
 /// A thin rounded bar: the track in the meter's colour, `frac` of it filled.
 fn paint_status_bar(p: &egui::Painter, bar: Rect, frac: f64, fill: Color32) {
     let r = bar.height() / 2.0;
-    p.rect_filled(winui::rect(bar), r, crate::theme::colors().meter_track);
+    // On a Mac layout's glass the meter's track was lost in dark mode (UI-AUDIT G-04): there a
+    // tint of the text's colour, seen on any glass.
+    let track = if crate::theme::mac_layout() {
+        TEXT().gamma_multiply(0.16)
+    } else {
+        crate::theme::colors().meter_track
+    };
+    p.rect_filled(winui::rect(bar), r, track);
     let w = (bar.width() * frac.clamp(0.0, 1.0) as f32).max(bar.height());
     let done = Rect::from_min_size(bar.min, egui::vec2(w, bar.height()));
     p.rect_filled(winui::rect(done), r, fill);

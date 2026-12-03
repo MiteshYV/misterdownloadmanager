@@ -25,7 +25,7 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 | G-01 | P1 | Main window | A faint translucent rectangle stays over the list after menus or tooltips have closed (seen in light and dark). Likely a closed popup window that still draws its glass. | Nothing left once a popup closes. | won't fix: not a leftover. The glass shows a real window behind the main one, blurred: the lab server's fake zip opened a "Damaged archive" alert there |
 | G-02 | P2 | Dialogs | Every dialog is an opaque panel; only the main window and the menus are glass. | Dialogs on a glass or system window background, as the main window. | open |
 | G-03 | P2 | Main window, inactive, dark | Looks almost opaque when not the key window. | Check against macOS's own glass windows: may be the system's inactive look. | to check |
-| G-04 | P2 | Download list, dark | The progress bar's track is nearly invisible; only the filled dot shows. | A track with enough contrast in both modes. | open |
+| G-04 | P2 | Download list, dark | The progress bar's track is nearly invisible; only the filled dot shows. | A track with enough contrast in both modes. | fixed |
 | G-05 | P3 | Main window | Title "Mister Download Manager 0.5.202" in the title bar, and "All Downloads" just under it: two titles. | Unified toolbar: the title hidden, the toolbar up in the title-bar band beside the window buttons. | open |
 
 ## Modals and alerts
@@ -42,7 +42,7 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 
 | ID | Sev | Where | Issue | Expected | Status |
 |---|---|---|---|---|---|
-| W-01 | P1 | Preview pane | The original's pane: a flat panel with a "Preview" header and an "x", square, not a card. | A rounded card like the list, closed with the toolbar's toggle (no "x"), the same type and spacing as the list. | open |
+| W-01 | P1 | Preview pane | The original's pane: a flat panel with a "Preview" header and an "x", square, not a card. | A rounded card like the list, closed with the toolbar's toggle (no "x"), the same type and spacing as the list. | fixed |
 | W-02 | P3 | Status bar | "6 downloads" at the bottom repeats the toolbar's count. | Only what the toolbar doesn't say (the speed). | open |
 | W-03 | P3 | First start after the glass change | The window comes up 32 points shorter once (the saved size is the content's, which now takes the title bar in). | Correct the saved size once. | open |
 

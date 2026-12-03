@@ -494,16 +494,26 @@ impl Pane {
         let mut event = None;
         // i18n: noun: title of the side pane beside the download list that shows the selected download's picture and details (#1368)
         let caption = crate::i18n::tc("pane", "Preview");
-        if crate::chrome::side_pane(ui, left, right, top, bottom, caption, "preview") {
-            event = Some(Event::Close);
-        }
-        // Inside the frame, under its caption (as the Categories tree sits in its pane).
-        let inner = Rect::from_min_max(
-            pos2(left + 2.0, top + 18.0),
-            pos2(right - 3.0, bottom - 4.0),
-        );
-        ui.painter()
-            .rect_filled(winui::rect(inner), 0.0, crate::theme::colors().tree);
+        // A Mac layout (UI-AUDIT W-01): a card as the list's, no caption nor close box (the
+        // toolbar's toggle closes it); elsewhere the original's pane.
+        let mac = crate::theme::mac_layout();
+        let inner = if mac {
+            let card = Rect::from_min_max(pos2(left, top), pos2(right, bottom));
+            crate::list::mac_card(ui.painter(), winui::rect(card));
+            card.shrink(6.0)
+        } else {
+            if crate::chrome::side_pane(ui, left, right, top, bottom, caption, "preview") {
+                event = Some(Event::Close);
+            }
+            // Inside the frame, under its caption (as the Categories tree sits in its pane).
+            let inner = Rect::from_min_max(
+                pos2(left + 2.0, top + 18.0),
+                pos2(right - 3.0, bottom - 4.0),
+            );
+            ui.painter()
+                .rect_filled(winui::rect(inner), 0.0, crate::theme::colors().tree);
+            inner
+        };
 
         // For screen readers: a pane named as its caption, what it shows read inside it; Tab
         // reaches it (the window gives it the keys), and a reader can move its focus there.

@@ -2655,6 +2655,17 @@ impl App {
             left += "   ";
             left += &crate::i18n::tn(selected, "{n} selected", "{n} selected");
         }
+        // A Mac layout's toolbar says the count under the view's name (UI-AUDIT W-02): the strip
+        // shows only the selection (a screen reader still hears both).
+        let left_shown = if crate::theme::mac_layout() {
+            if selected > 1 {
+                crate::i18n::tn(selected, "{n} selected", "{n} selected")
+            } else {
+                String::new()
+            }
+        } else {
+            left.clone()
+        };
         let right = self.strip_right(p, w);
         // For screen readers, a status bar of what it says (#1190), read with the reader's status
         // bar key (NVDA+End); not a Tab stop, as Windows' status bars aren't. Made first, under
@@ -2680,7 +2691,7 @@ impl App {
             p,
             o.x + 8.0,
             baseline,
-            &left,
+            &left_shown,
             winui::MUTED(),
             o.x + w / 2.0,
             "strip-left",

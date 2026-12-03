@@ -206,6 +206,29 @@ fn tooltip(seen: &Seen) -> String {
     lines.join("\n")
 }
 
+/// A Mac layout's icon for this computer or the local network (UI-AUDIT D-04), in `rc` (16 x 16,
+/// on screen): a line drawing in the muted text colour, as the Mac layout's other icons, where
+/// the classic look shows Tango's pictures. A monitor; for the network, three linked nodes.
+fn line_icon(p: &egui::Painter, name: &str, rc: Rect) {
+    use egui::Stroke;
+    let ink = Stroke::new(1.3, winui::MUTED());
+    let at = |x: f32, y: f32| rc.min + vec2(x, y);
+    if name == "computer" {
+        let screen = Rect::from_min_max(at(1.5, 2.5), at(14.5, 11.5));
+        p.rect_stroke(screen, 1.5, ink, egui::StrokeKind::Middle);
+        p.line_segment([at(8.0, 11.5), at(8.0, 14.0)], ink);
+        p.line_segment([at(5.0, 14.0), at(11.0, 14.0)], ink);
+    } else {
+        let (top, left, right) = (at(8.0, 3.5), at(3.5, 12.5), at(12.5, 12.5));
+        p.line_segment([top, left], ink);
+        p.line_segment([top, right], ink);
+        p.line_segment([left, right], ink);
+        for c in [top, left, right] {
+            p.circle_filled(c, 2.4, winui::MUTED());
+        }
+    }
+}
+
 /// The line, its start at English `x` and its baseline at `baseline`, never past English
 /// `right`; "..." while nothing is known yet. `id` tells this line from others.
 pub fn line(ui: &Ui, x: f32, baseline: f32, right: f32, seen: Option<&Seen>, id: &str) {
@@ -229,7 +252,11 @@ pub fn line(ui: &Ui, x: f32, baseline: f32, right: f32, seen: Option<&Seen>, id:
             pos2(at, baseline - 11.0),
             vec2(16.0, 16.0),
         ));
-        crate::fileicons::paint_tango(ui, &p, name, rc);
+        if crate::theme::mac_layout() {
+            line_icon(&p, name, rc);
+        } else {
+            crate::fileicons::paint_tango(ui, &p, name, rc);
+        }
         shown = Some(rc);
         at += 21.0;
     }

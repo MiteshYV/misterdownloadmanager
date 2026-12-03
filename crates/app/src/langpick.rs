@@ -456,13 +456,25 @@ fn row_names(entry: Entry) -> (String, String) {
     match (entry, info) {
         (None, Some(i)) => (
             crate::i18n::fmt(
-                crate::i18n::t("Windows' language ({language})"),
+                if cfg!(windows) {
+                    crate::i18n::t("Windows' language ({language})")
+                } else {
+                    // i18n: Language window, macOS and Linux: the row that follows the system's language; {language} = which it is now
+                    crate::i18n::t("System language ({language})")
+                },
                 &[("language", i.native)],
             ),
             String::new(),
         ),
+        // Named for the system it follows (UI-AUDIT D-05: "Windows' language" on a Mac).
         (None, None) => (
-            crate::i18n::t("Windows' language").to_owned(),
+            if cfg!(windows) {
+                crate::i18n::t("Windows' language")
+            } else {
+                // i18n: Language window, macOS and Linux: the row that follows the system's language
+                crate::i18n::t("System language")
+            }
+            .to_owned(),
             String::new(),
         ),
         (Some(_), Some(i)) => (

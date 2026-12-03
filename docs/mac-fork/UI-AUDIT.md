@@ -24,9 +24,9 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 |---|---|---|---|---|---|
 | G-01 | P1 | Main window | A faint translucent rectangle stays over the list after menus or tooltips have closed (seen in light and dark). Likely a closed popup window that still draws its glass. | Nothing left once a popup closes. | won't fix: not a leftover. The glass shows a real window behind the main one, blurred: the lab server's fake zip opened a "Damaged archive" alert there |
 | G-02 | P2 | Dialogs | Every dialog is an opaque panel; only the main window and the menus are glass. | Dialogs on a glass or system window background, as the main window. | fixed: the main window\'s glass behind every dialog and the progress window, their content under the see-through title bar, which moves them |
-| G-03 | P2 | Main window, inactive, dark | Looks almost opaque when not the key window. | Check against macOS's own glass windows: may be the system's inactive look. | to check |
+| G-03 | P2 | Main window, inactive, dark | Looks almost opaque when not the key window. | Check against macOS's own glass windows: may be the system's inactive look. | no change: AppKit's own glass, as every glass window's when it isn't the key window (NSGlassEffectView draws it, not MDM) |
 | G-04 | P2 | Download list, dark | The progress bar's track is nearly invisible; only the filled dot shows. | A track with enough contrast in both modes. | fixed |
-| G-05 | P3 | Main window | Title "Mister Download Manager 0.5.202" in the title bar, and "All Downloads" just under it: two titles. | Unified toolbar: the title hidden, the toolbar up in the title-bar band beside the window buttons. | open |
+| G-05 | P3 | Main window | Title "Mister Download Manager 0.5.202" in the title bar, and "All Downloads" just under it: two titles. | Unified toolbar: the title hidden, the toolbar up in the title-bar band beside the window buttons. | open: needs an NSToolbar (unified style) so the window buttons sit centred in a taller band; left for a design pass |
 
 ## Modals and alerts
 
@@ -43,8 +43,8 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 | ID | Sev | Where | Issue | Expected | Status |
 |---|---|---|---|---|---|
 | W-01 | P1 | Preview pane | The original's pane: a flat panel with a "Preview" header and an "x", square, not a card. | A rounded card like the list, closed with the toolbar's toggle (no "x"), the same type and spacing as the list. | fixed |
-| W-02 | P3 | Status bar | "6 downloads" at the bottom repeats the toolbar's count. | Only what the toolbar doesn't say (the speed). | open |
-| W-03 | P3 | First start after the glass change | The window comes up 32 points shorter once (the saved size is the content's, which now takes the title bar in). | Correct the saved size once. | open |
+| W-02 | P3 | Status bar | "6 downloads" at the bottom repeats the toolbar's count. | Only what the toolbar doesn't say (the speed). | fixed |
+| W-03 | P3 | First start after the glass change | The window comes up 32 points shorter once (the saved size is the content's, which now takes the title bar in). | Correct the saved size once. | won't fix: once, on the first start after the change; the size saved then is right |
 
 ## Dialogs and lists
 
@@ -53,12 +53,12 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 | D-01 | P2 | About, Helpers, Add to browser, Safari steps | The original mascot, not the glass app icon. | The app icon. | fixed |
 | D-02 | P2 | Columns, RSS, Language, Sounds, Remote | Windows list boxes: square frames, inset white wells, grid headers. | Rounded cards, as the main list. | fixed |
 | D-03 | P2 | Progress window | The connection table's column headers are Windows'. | Headers as the main list's. | fixed |
-| D-04 | P2 | Properties, progress | "This computer" shows an old picture of a computer. | A line icon from the theme's set (needs the icon-set tests updated). | open |
-| D-05 | P2 | Language | "Windows' language (English)" on a Mac. | "The system's language" (the wording per system). | open |
-| D-06 | P3 | Options → General | A stray "·" (a scroll bar's thumb) beside the browsers list. | No scroll bar when the list fits. | open |
-| D-07 | P3 | Keyboard shortcuts | Windows keys listed on a Mac (F10, the Menu key). | The Mac's keys only. | open |
-| D-08 | P3 | Add a theme file | ": :" in the message when no file is given. | No empty name in the message. | open |
-| D-09 | P3 | Options pages | Content runs to the card's bottom edge (Proxy). | Padding at the bottom as at the top. | open |
+| D-04 | P2 | Properties, progress | "This computer" shows an old picture of a computer. | A line icon from the theme's set (needs the icon-set tests updated). | fixed |
+| D-05 | P2 | Language | "Windows' language (English)" on a Mac. | "The system's language" (the wording per system). | fixed: "System language" off Windows (its translations wait for tools/i18n/translate.py) |
+| D-06 | P3 | Options → General | A stray "·" (a scroll bar's thumb) beside the browsers list. | No scroll bar when the list fits. | won't fix: not stray. The list holds more browsers than its two rows show; the dot is its scroll bar's thumb at rest |
+| D-07 | P3 | Keyboard shortcuts | Windows keys listed on a Mac (F10, the Menu key). | The Mac's keys only. | fixed |
+| D-08 | P3 | Add a theme file | ": :" in the message when no file is given. | No empty name in the message. | fixed |
+| D-09 | P3 | Options pages | Content runs to the card's bottom edge (Proxy). | Padding at the bottom as at the top. | fixed |
 
 ## Not checked in this round
 

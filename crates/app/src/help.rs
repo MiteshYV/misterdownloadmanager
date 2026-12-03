@@ -1150,6 +1150,12 @@ impl Shortcuts {
                 let ink = winui::TEXT();
                 for (i, (keys, what)) in SHORTCUTS.iter().enumerate() {
                     let y = o.y + 24.0 + 18.0 * i as f32;
+                    // A Mac has no Menu key (UI-AUDIT D-07): its row says Shift+F10 alone there.
+                    let keys = if cfg!(target_os = "macos") && *keys == "Shift+F10 / Menu" {
+                        "Shift+F10"
+                    } else {
+                        keys
+                    };
                     // As this system writes it: ⌘N on macOS, the translated key names elsewhere.
                     let keys = crate::chrome::key_label(keys);
                     winui::fit(

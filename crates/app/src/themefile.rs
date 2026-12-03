@@ -336,6 +336,16 @@ fn read_value(path: &Path, text: &str) -> Result<(Value, Vec<String>), String> {
 /// (made the first time), under its own file name, or with a number added when another theme
 /// has that name; the same file already there is used as it is. The copy must load (with the
 /// themes it inherits, beside it), or it is taken out again. Returns the theme's id.
+/// `what` went wrong with the file at `source`, named first; without a name when there is
+/// none (UI-AUDIT D-08: the message read ": : not a theme file").
+fn about(source: &Path, what: impl std::fmt::Display) -> String {
+    if source.as_os_str().is_empty() {
+        what.to_string()
+    } else {
+        format!("{}: {what}", source.display())
+    }
+}
+
 pub fn add(source: &Path) -> Result<String, String> {
     let folder = dir().ok_or("MDM has no data folder")?;
     add_in(&folder, source)
@@ -347,13 +357,8 @@ fn add_in(folder: &Path, source: &Path) -> Result<String, String> {
         .and_then(|e| e.to_str())
         .map(str::to_ascii_lowercase)
         .filter(|e| EXTENSIONS.contains(&e.as_str()))
-        .ok_or_else(|| {
-            format!(
-                "{}: not a theme file (.toml, .json, .yaml, .yml)",
-                source.display()
-            )
-        })?;
-    let bytes = std::fs::read(source).map_err(|e| format!("{}: {e}", source.display()))?;
+        .ok_or_else(|| about(source, "not a theme file (.toml, .json, .yaml, .yml)"))?;
+    let bytes = std::fs::read(source).map_err(|e| about(source, e))?;
     let text = String::from_utf8_lossy(&bytes);
     // Read before it is copied: a file that isn't a theme stays out of the folder.
     let (value, _) = read_value(source, &text)?;
@@ -677,6 +682,13 @@ fn gradient(v: &Value, rows: &mut [egui::Color32; 13]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_missing_name_leaves_no_empty_one_in_the_message() {
+        let e = add_in(Path::new("/nonexistent-folder"), Path::new("")).unwrap_err();
+        assert!(!e.starts_with(':'), "{e}");
+        assert!(e.starts_with("not a theme file"), "{e}");
+    }
     use crate::palette::CLASSIC;
     use egui::Color32;
 

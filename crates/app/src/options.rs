@@ -2099,14 +2099,21 @@ impl OptionsDialog {
         }
         self.proxy_test_row(ui, o);
         let s = &mut self.s;
-        winui::etched_h(&p, o.x + 21.0, o.y + 447.0, 381.0);
+        // A Mac layout's card ends at 468: no rule there, the box in its place, clear of the
+        // card's edge (UI-AUDIT D-09).
+        let pasv_y = if mac {
+            445.0
+        } else {
+            winui::etched_h(&p, o.x + 21.0, o.y + 447.0, 381.0);
+            453.0
+        };
         // FTP through a SOCKS proxy is always passive: the proxy can't take the server's
         // connection back to this computer (#1558). The box shows it, greyed; the setting stays.
         let socks_ftp = manual && kind.is_socks();
         let mut passive = s.ftp_passive || socks_ftp;
         winui::checkbox_light(
             ui,
-            o + vec2(27.0, 453.0),
+            o + vec2(27.0, pasv_y),
             &mut passive,
             "Use FTP in PASV mode",
             !socks_ftp,

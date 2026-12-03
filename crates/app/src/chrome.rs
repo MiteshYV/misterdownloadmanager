@@ -1653,7 +1653,7 @@ fn popup_level<C: Clone>(
         .with_inner_size(size);
     // Linux: a menu window as X11 menus are (unix::menu_window).
     #[cfg(target_os = "linux")]
-    let builder = crate::unix::mac_menu(builder, kind);
+    let builder = crate::unix::menu_window(builder, kind);
     let open_sub = if depth == 0 {
         ctx.data(|d| d.get_temp::<usize>(sub_key))
     } else {

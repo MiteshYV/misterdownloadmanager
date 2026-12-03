@@ -67,20 +67,15 @@ layout branch checks it, so the Classic look is untouched.
 
 ## Next steps (in order)
 
-1. **The release build** of `mac-native`'s head (Actions → Release, Run workflow, "Publish a
-   release" unticked), then install its DMG and check the audit's fixes on the installed app.
-   If the `macos` job says "not acquired by Runner", it's GitHub's Mac capacity: rerun it.
-2. **Pull requests (opened 2026-12-03)**: the winit fix, storytold/winit#61
-   (`w50-glass-content-view`, rebased on storytold's `craft/0.30.13`; MDM still pins the
-   older `mdm-glass-content-view` commit, the same change), and `mac-native` → `main`,
-   MiteshYV/misterdownloadmanager#1 (screenshots on the `pr-shots` branch, `1/`).
-3. **Publish 0.5.202** (Mitesh said yes, 2026-12-03, once the above is done): Run workflow on
-   `mac-native` with "Publish a release" ticked.
-4. **Left open**: `UI-AUDIT.md` G-05 (a unified toolbar needs an NSToolbar); the new texts
+1. **Done 2026-12-03:** release build 47040550736 green; storytold/winit#61 and
+   MiteshYV/misterdownloadmanager#1 opened; **0.5.202 published** (run 47047068634,
+   https://github.com/MiteshYV/misterdownloadmanager/releases/tag/v0.5.202). Next: install its
+   DMG and check the audit's fixes on the installed app; follow the two pull requests.
+2. **Left open**: `UI-AUDIT.md` G-05 (a unified toolbar needs an NSToolbar); the new texts
    ("System language") need `python tools/i18n/translate.py --all` (an OpenRouter key, none on
    this Mac); Quarantine with files held, the menu bar item's panel, and the video dialogs
    weren't audited.
-5. **Optional, not chosen yet:**
+3. **Optional, not chosen yet:**
    - Apple Developer ID signing and notarization (today macOS warns on first open);
    - the weekly upstream check needs Settings → Actions → "Allow GitHub Actions to create
      pull requests" to open PRs.

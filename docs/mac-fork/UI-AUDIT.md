@@ -23,7 +23,7 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 | ID | Sev | Where | Issue | Expected | Status |
 |---|---|---|---|---|---|
 | G-01 | P1 | Main window | A faint translucent rectangle stays over the list after menus or tooltips have closed (seen in light and dark). Likely a closed popup window that still draws its glass. | Nothing left once a popup closes. | won't fix: not a leftover. The glass shows a real window behind the main one, blurred: the lab server's fake zip opened a "Damaged archive" alert there |
-| G-02 | P2 | Dialogs | Every dialog is an opaque panel; only the main window and the menus are glass. | Dialogs on a glass or system window background, as the main window. | open |
+| G-02 | P2 | Dialogs | Every dialog is an opaque panel; only the main window and the menus are glass. | Dialogs on a glass or system window background, as the main window. | fixed: the main window\'s glass behind every dialog and the progress window, their content under the see-through title bar, which moves them |
 | G-03 | P2 | Main window, inactive, dark | Looks almost opaque when not the key window. | Check against macOS's own glass windows: may be the system's inactive look. | to check |
 | G-04 | P2 | Download list, dark | The progress bar's track is nearly invisible; only the filled dot shows. | A track with enough contrast in both modes. | fixed |
 | G-05 | P3 | Main window | Title "Mister Download Manager 0.5.202" in the title bar, and "All Downloads" just under it: two titles. | Unified toolbar: the title hidden, the toolbar up in the title-bar band beside the window buttons. | open |
@@ -36,7 +36,7 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 | M-02 | P2 | Every dialog | Button order is Windows': OK then Cancel (Find, Columns, Speed Limiter, Torrent settings, Language, Batch, Options). | macOS: the default button rightmost, Cancel to its left. | fixed |
 | M-03 | P2 | Add URL | OK and Cancel stacked at the right of the address. | Buttons at the bottom right. | fixed |
 | M-04 | P2 | Tell a friend, Link grabber, Gallery | Mixed orders: the default first, or between other buttons. | One rule for every dialog (M-02). | fixed |
-| M-05 | P2 | Helpers, Add to browser, Safari steps | A white header band with the old mascot: a style no other dialog has. | One header style for every dialog, or none. | open |
+| M-05 | P2 | Helpers, Add to browser, Safari steps | A white header band with the old mascot: a style no other dialog has. | One header style for every dialog, or none. | fixed |
 
 ## Main window
 
@@ -50,9 +50,9 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 
 | ID | Sev | Where | Issue | Expected | Status |
 |---|---|---|---|---|---|
-| D-01 | P2 | About, Helpers, Add to browser, Safari steps | The original mascot, not the glass app icon. | The app icon. | open |
-| D-02 | P2 | Columns, RSS, Language, Sounds, Remote | Windows list boxes: square frames, inset white wells, grid headers. | Rounded cards, as the main list. | open |
-| D-03 | P2 | Progress window | The connection table's column headers are Windows'. | Headers as the main list's. | open |
+| D-01 | P2 | About, Helpers, Add to browser, Safari steps | The original mascot, not the glass app icon. | The app icon. | fixed |
+| D-02 | P2 | Columns, RSS, Language, Sounds, Remote | Windows list boxes: square frames, inset white wells, grid headers. | Rounded cards, as the main list. | fixed |
+| D-03 | P2 | Progress window | The connection table's column headers are Windows'. | Headers as the main list's. | fixed |
 | D-04 | P2 | Properties, progress | "This computer" shows an old picture of a computer. | A line icon from the theme's set (needs the icon-set tests updated). | open |
 | D-05 | P2 | Language | "Windows' language (English)" on a Mac. | "The system's language" (the wording per system). | open |
 | D-06 | P3 | Options → General | A stray "·" (a scroll bar's thumb) beside the browsers list. | No scroll bar when the list fits. | open |

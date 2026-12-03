@@ -559,7 +559,11 @@ impl Progress {
         };
         // Windows: the title bar is ours (#63), drawn in the client above IDM's layout, so the
         // hide button sits in it, left of Minimize, as in IDM. Elsewhere the system draws it.
-        let client = [body[0], body[1] + TITLE_H];
+        // macOS on glass (UI-AUDIT G-02): the content reaches behind the see-through title bar,
+        // the layout under it.
+        let band = crate::dialogs::glass_band();
+        let top_h = TITLE_H + band;
+        let client = [body[0], body[1] + top_h];
         // As large as the screen allows at the interface size (#262): the rest scrolls.
         let shown = crate::dialogs::shown_size(ctx, client);
         let vid = ViewportId::from_hash_of(("progress", self.id));
@@ -598,6 +602,12 @@ impl Progress {
             .with_resizable(cfg!(windows))
             .with_icon(crate::app_icon())
             .with_maximize_button(false);
+        if band > 0.0 {
+            builder = builder
+                .with_transparent(true)
+                .with_fullsize_content_view(true)
+                .with_titlebar_shown(false);
+        }
         if let Some(p) = crate::dialogs::place(ctx, key, [548.0, 412.0 + drop]) {
             builder = builder.with_position(p);
         }
@@ -614,15 +624,28 @@ impl Progress {
                 return Action::Hide;
             }
             let action = egui::CentralPanel::no_frame()
-                .frame(egui::Frame::new().fill(winui::BG()))
+                .frame(egui::Frame::new().fill(if band > 0.0 {
+                    crate::theme::glassy(winui::BG(), 0.6)
+                } else {
+                    winui::BG()
+                }))
                 .show(ui, |ui| {
                     let o = ui.max_rect().min;
+                    if band > 0.0 {
+                        // The band under the see-through title bar moves the window.
+                        let bar = egui::Rect::from_min_size(o, vec2(shown[0], band));
+                        let resp =
+                            ui.interact(bar, key.with("glass-title-bar"), egui::Sense::drag());
+                        if resp.drag_started_by(egui::PointerButton::Primary) {
+                            ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
+                        }
+                    }
                     // The window's width, laid out from the right in a right-to-left
                     // interface (the title bar; the layout under it has its own).
                     let _surface = winui::Surface::enter(o.x, o.x + shown[0]);
                     let caption = draw_caption(ui, o, shown[0], &title_now, &buttons, hwnd);
                     // The layout under the title bar, scrolled when the window is smaller.
-                    let below = egui::Rect::from_min_max(o + vec2(0.0, TITLE_H), ui.max_rect().max);
+                    let below = egui::Rect::from_min_max(o + vec2(0.0, top_h), ui.max_rect().max);
                     let mut rest = ui.new_child(egui::UiBuilder::new().max_rect(below));
                     let action = crate::dialogs::scroll(&mut rest, key, body, |ui, o| {
                         let _surface = winui::Surface::enter(o.x, o.x + body[0]);
@@ -703,7 +726,7 @@ impl Progress {
         if closing {
             self.taskbar.set_window(0);
         }
-        crate::dialogs::mac_title_bar(ctx, key, &title_now, !closing, winui::BG());
+        crate::dialogs::mac_title_bar(ctx, key, &title_now, !closing, winui::BG(), band > 0.0);
         crate::dialogs::keep_theme(
             ctx,
             vid,
@@ -2233,27 +2256,33 @@ fn table_sized(
     let mut clicked = None;
     let body_h = table_body_height(shown);
     let outer = r(o, 17.0, 273.0, 513.0, body_h + 28.0);
-    winui::solid(p, outer, winui::FIELD_EDGE());
     let (bg, head, line) = (
         winui::FIELD(),
         winui::LIST_HEADER(),
         crate::theme::colors().header_sep,
     );
-    fill(
-        p,
-        o.x + 18.0,
-        o.y + 274.0,
-        o.x + 528.0,
-        o.y + 299.0 + body_h,
-        bg,
-    );
-    fill(p, o.x + 19.0, o.y + 275.0, o.x + 527.0, o.y + 298.0, head);
-    winui::header_shade(p, o.x + 19.0, o.x + 527.0, o.y + 298.0, false);
-    for x in seps {
-        winui::header_divider(p, o.x + x, o.y + 275.0, o.y + 298.0, line);
+    let mac = crate::theme::mac_layout();
+    if mac {
+        mac_table(p, o, outer, bg);
+    } else {
+        winui::solid(p, outer, winui::FIELD_EDGE());
+        fill(
+            p,
+            o.x + 18.0,
+            o.y + 274.0,
+            o.x + 528.0,
+            o.y + 299.0 + body_h,
+            bg,
+        );
+        fill(p, o.x + 19.0, o.y + 275.0, o.x + 527.0, o.y + 298.0, head);
+        winui::header_shade(p, o.x + 19.0, o.x + 527.0, o.y + 298.0, false);
+        for x in seps {
+            winui::header_divider(p, o.x + x, o.y + 275.0, o.y + 298.0, line);
+        }
     }
+    let head_ink = if mac { winui::MUTED() } else { winui::TEXT() };
     for (x, h) in heads {
-        text(p, o.x + x, o.y + 290.0, crate::i18n::t(h), winui::TEXT());
+        text(p, o.x + x, o.y + 290.0, crate::i18n::t(h), head_ink);
     }
     let visible = shown;
     // Per window: each progress window scrolls its own tables.
@@ -2566,6 +2595,26 @@ fn helper_line(why: &mdm_tools::streams::Helper) -> String {
     }
 }
 
+/// A Mac layout's table (UI-AUDIT D-03) at `outer` (on screen): a rounded card of `bg`, its
+/// column titles on it (no header band nor dividers), a line under them as the main list's.
+fn mac_table(p: &egui::Painter, o: Pos2, outer: egui::Rect, bg: Color32) {
+    p.rect_filled(outer, 8.0, bg);
+    p.rect_stroke(
+        outer,
+        8.0,
+        egui::Stroke::new(1.0, winui::FIELD_EDGE()),
+        egui::StrokeKind::Inside,
+    );
+    fill(
+        p,
+        o.x + 25.0,
+        o.y + 297.0,
+        o.x + 520.0,
+        o.y + 297.0,
+        crate::theme::colors().header_sep,
+    );
+}
+
 /// The connections table's background: the theme's `progress.connections`, or a list's.
 fn connections_bg() -> Color32 {
     let own = crate::theme::colors().connections;
@@ -2575,25 +2624,30 @@ fn connections_bg() -> Color32 {
 /// The connections table (spec "Connections table"): N. · Downloaded · Info.
 fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>) {
     let outer = r(o, 17.0, 273.0, 513.0, 128.0);
-    winui::solid(p, outer, winui::FIELD_EDGE());
-    fill(
-        p,
-        o.x + 18.0,
-        o.y + 274.0,
-        o.x + 528.0,
-        o.y + 399.0,
-        // A list's background, or the theme's own for this table (Luna's greyish mauve).
-        connections_bg(),
-    );
-    fill(
-        p,
-        o.x + 19.0,
-        o.y + 275.0,
-        o.x + 510.0,
-        o.y + 298.0,
-        winui::LIST_HEADER(),
-    );
-    winui::header_shade(p, o.x + 19.0, o.x + 510.0, o.y + 298.0, false);
+    let mac = crate::theme::mac_layout();
+    if mac {
+        mac_table(p, o, outer, connections_bg());
+    } else {
+        winui::solid(p, outer, winui::FIELD_EDGE());
+        fill(
+            p,
+            o.x + 18.0,
+            o.y + 274.0,
+            o.x + 528.0,
+            o.y + 399.0,
+            // A list's background, or the theme's own for this table (Luna's greyish mauve).
+            connections_bg(),
+        );
+        fill(
+            p,
+            o.x + 19.0,
+            o.y + 275.0,
+            o.x + 510.0,
+            o.y + 298.0,
+            winui::LIST_HEADER(),
+        );
+        winui::header_shade(p, o.x + 19.0, o.x + 510.0, o.y + 298.0, false);
+    }
     // Listed by connection number, like IDM (the engine reports them in arrival order).
     let mut conns: Vec<_> = snap
         .map(|s| s.connections.iter().collect())
@@ -2608,7 +2662,7 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
         .map(|c| winui::text_width(p, &(c.id + 1).to_string()))
         .fold(0.0, f32::max);
     let dx = number_column_extra(widest, winui::text_width(p, number));
-    for x in [48.0 + dx, 148.0 + dx, 498.0] {
+    for x in [48.0 + dx, 148.0 + dx, 498.0].into_iter().filter(|_| !mac) {
         winui::header_divider(
             p,
             o.x + x,
@@ -2620,7 +2674,8 @@ fn connections(ui: &mut Ui, p: &egui::Painter, o: Pos2, snap: Option<&Snapshot>)
     // Column titles end in "..." before their column's line, whole on hover; a long "N." starts
     // at the list's edge.
     let head = |x: f32, right: f32, label: &str| {
-        let (rc, cut) = winui::text_fit(p, o.x + x, o.y + 290.0, label, winui::TEXT(), o.x + right);
+        let ink = if mac { winui::MUTED() } else { winui::TEXT() };
+        let (rc, cut) = winui::text_fit(p, o.x + x, o.y + 290.0, label, ink, o.x + right);
         if cut {
             winui::full_on_hover(ui, rc, ("connections-head", x as i32), label);
         }

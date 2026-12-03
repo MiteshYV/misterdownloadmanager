@@ -286,6 +286,7 @@ pub fn mac_title_bar(
     title: &str,
     open: bool,
     bg: egui::Color32,
+    glass: bool,
 ) {
     #[cfg(target_os = "macos")]
     {
@@ -306,6 +307,7 @@ pub fn mac_title_bar(
                 dark,
                 crate::theme::mac_layout(),
                 bg,
+                glass,
             ) {
                 ctx.data_mut(|d| d.insert_temp(bar, dark));
             } else {
@@ -314,7 +316,18 @@ pub fn mac_title_bar(
         }
     }
     #[cfg(not(target_os = "macos"))]
-    let _ = (ctx, key, title, open, bg);
+    let _ = (ctx, key, title, open, bg, glass);
+}
+
+/// macOS in a Mac layout with the glass (UI-AUDIT G-02): how tall a dialog's title bar is, the
+/// band its glass reaches behind (the window's content starts under it). 0 elsewhere: the
+/// system's own bar, or the theme's drawn one.
+pub fn glass_band() -> f32 {
+    #[cfg(target_os = "macos")]
+    if crate::theme::glass() && crate::theme::mac_layout() && !crate::offscreen() {
+        return crate::unix::title_bar_height();
+    }
+    0.0
 }
 
 /// Window chrome shared by every dialog and the progress window: the caption's theme, and when
@@ -660,10 +673,13 @@ fn dialog_window<T>(
     // A style theme's title bar is ours (Windows, #45): drawn above the layout, which keeps its
     // size; the frame (win32::thin_frame) gives the caption to the client.
     let drawn = drawn_captions();
+    // A Mac layout's dialog on glass (G-02): the content reaches behind its see-through title
+    // bar, and the layout starts under it, as under a drawn one.
+    let band = if drawn { 0.0 } else { glass_band() };
     let caption_h = if drawn {
         crate::winui::caption::CAPTION_H
     } else {
-        0.0
+        band
     };
     let outer = [client[0], client[1] + caption_h];
     // As large as the screen allows at the interface size (#262): the rest scrolls.
@@ -684,6 +700,12 @@ fn dialog_window<T>(
         .with_maximize_button(false);
     // Every dialog carries the app icon: without one Windows draws its generic placeholder.
     builder = crate::quiet(builder.with_icon(crate::app_icon()));
+    if band > 0.0 {
+        builder = builder
+            .with_transparent(true)
+            .with_fullsize_content_view(true)
+            .with_titlebar_shown(false);
+    }
     if modal {
         builder = builder.with_always_on_top();
     }
@@ -707,8 +729,14 @@ fn dialog_window<T>(
         crate::winui::name_window(ui, title);
         // Painted in the pass that closes it too (see close_requested).
         let close = close_requested(ui);
+        // On glass, the dialog's background lets it through (G-02).
+        let fill = if band > 0.0 {
+            crate::theme::glassy(bg, 0.6)
+        } else {
+            bg
+        };
         let out = egui::CentralPanel::no_frame()
-            .frame(egui::Frame::new().fill(bg))
+            .frame(egui::Frame::new().fill(fill))
             .show(ui, |ui| {
                 let origin = ui.max_rect().min;
                 // The window's width, laid out from the right in a right-to-left interface (the
@@ -728,6 +756,19 @@ fn dialog_window<T>(
                         Some(CaptionButton::Close) => caption_close = true,
                         Some(CaptionButton::Minimize) => crate::dialogs::minimize(ui.ctx(), hwnd),
                         _ => {}
+                    }
+                }
+                // On glass, the see-through title bar over the content: the band under it moves
+                // the window, as a title bar does (egui's view had the press).
+                if band > 0.0 {
+                    let bar = egui::Rect::from_min_size(origin, egui::vec2(shown[0], band));
+                    let resp = ui.interact(
+                        bar,
+                        key.with("glass-title-bar"),
+                        egui::Sense::click_and_drag(),
+                    );
+                    if resp.drag_started_by(egui::PointerButton::Primary) {
+                        ui.ctx().send_viewport_cmd(egui::ViewportCommand::StartDrag);
                     }
                 }
                 // The layout under the title bar, scrolled when the window is smaller.
@@ -779,7 +820,14 @@ fn dialog_window<T>(
             }
         }
     }
-    mac_title_bar(ctx, key, title, matches!(out, Outcome::Open), bg);
+    mac_title_bar(
+        ctx,
+        key,
+        title,
+        matches!(out, Outcome::Open),
+        bg,
+        band > 0.0,
+    );
     let activate = dialog_activates_on_open(kind);
     keep_theme(
         ctx,
@@ -3781,24 +3829,7 @@ it from Mister Download Manager list of downloads?",
             winui::LIGHT_BG(),
             |ui, o| {
                 let p = ui.painter().clone();
-                let icon = ui.ctx().data_mut(|d| {
-                    d.get_temp::<egui::TextureHandle>(egui::Id::unique("alert-app-icon"))
-                });
-                let icon = icon.unwrap_or_else(|| {
-                    let i = crate::app_picture();
-                    let img = egui::ColorImage::from_rgba_unmultiplied(
-                        [i.width as usize, i.height as usize],
-                        &i.rgba,
-                    );
-                    let t =
-                        ui.ctx()
-                            .load_texture("alert-app-icon", img, egui::TextureOptions::LINEAR);
-                    ui.ctx()
-                        .data_mut(|d| d.insert_temp(egui::Id::unique("alert-app-icon"), t.clone()));
-                    t
-                });
-                egui::Image::new((icon.id(), vec2(48.0, 48.0)))
-                    .paint_at(ui, r(o, 18.0, 16.0, 48.0, 48.0));
+                egui::Image::new(winui::app_logo()).paint_at(ui, r(o, 18.0, 16.0, 48.0, 48.0));
                 let lines = winui::paragraph(
                     &p,
                     o.x + 82.0,

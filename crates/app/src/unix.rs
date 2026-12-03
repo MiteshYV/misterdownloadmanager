@@ -781,11 +781,7 @@ pub fn warn_temporary_copy() {
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
 pub fn glass_window() -> bool {
-    use objc2::rc::Retained;
-    use objc2_app_kit::{
-        NSApplication, NSAutoresizingMaskOptions, NSView, NSVisualEffectBlendingMode,
-        NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
-    };
+    use objc2_app_kit::NSApplication;
     let Some(mtm) = objc2::MainThreadMarker::new() else {
         return false;
     };
@@ -798,11 +794,47 @@ pub fn glass_window() -> bool {
         tracing::warn!("glass: the main window wasn't found");
         return false;
     };
-    // winit's view, the window's content view until now.
-    let Some(content) = window.contentView() else {
+    let Some(liquid) = install_glass(mtm, &window) else {
         return false;
     };
+    // The title bar's height: the content reaches behind it (lib.rs), and the main window's
+    // layout starts under it (app.rs `drawn_caption`).
+    let bar = window.frame().size.height - window.contentLayoutRect().size.height;
+    TITLE_BAR.store(
+        (bar.max(0.0) as f32).to_bits(),
+        std::sync::atomic::Ordering::Relaxed,
+    );
+    tracing::info!(
+        "glass behind the main window: {}",
+        if liquid { "Liquid Glass" } else { "frosted" }
+    );
+    crate::theme::set_glass(true);
+    true
+}
+
+/// The glass as `window`'s content view, holding winit's view (Apple's setup for a glass
+/// window; the MiteshYV/winit change keeps winit's view its own): Liquid Glass
+/// (NSGlassEffectView, macOS 26) or else a frosted NSVisualEffectView. Whether it is Liquid
+/// Glass; `None` when the window has no content view. Once: a window that has its glass
+/// already keeps it.
+#[cfg(target_os = "macos")]
+#[allow(unsafe_code)]
+fn install_glass(mtm: objc2::MainThreadMarker, window: &objc2_app_kit::NSWindow) -> Option<bool> {
+    use objc2::ClassType;
+    use objc2::rc::Retained;
+    use objc2_app_kit::{
+        NSAutoresizingMaskOptions, NSView, NSVisualEffectBlendingMode, NSVisualEffectMaterial,
+        NSVisualEffectState, NSVisualEffectView,
+    };
+    use objc2_foundation::NSObjectProtocol;
+    // winit's view, the window's content view until now.
+    let content = window.contentView()?;
     let liquid = objc2::runtime::AnyClass::get(c"NSGlassEffectView");
+    if content.isKindOfClass(NSVisualEffectView::class())
+        || liquid.is_some_and(|l| content.isKindOfClass(l))
+    {
+        return Some(liquid.is_some());
+    }
     let glass: Retained<NSView> = match liquid {
         // SAFETY: NSGlassEffectView (AppKit, macOS 26) is an NSView subclass, and `+new` returns
         // a new, retained instance of it.
@@ -831,23 +863,7 @@ pub fn glass_window() -> bool {
     }
     // The keys go to winit's view, as before.
     window.makeFirstResponder(Some(&content));
-    // The title bar's height: the content reaches behind it (lib.rs), and the main window's
-    // layout starts under it (app.rs `drawn_caption`).
-    let bar = window.frame().size.height - window.contentLayoutRect().size.height;
-    TITLE_BAR.store(
-        (bar.max(0.0) as f32).to_bits(),
-        std::sync::atomic::Ordering::Relaxed,
-    );
-    tracing::info!(
-        "glass behind the main window: {}",
-        if liquid.is_some() {
-            "Liquid Glass"
-        } else {
-            "frosted"
-        }
-    );
-    crate::theme::set_glass(true);
-    true
+    Some(liquid.is_some())
 }
 
 /// macOS: the menu window titled `title` (chrome::popup). It follows the pointer while another
@@ -1007,7 +1023,13 @@ pub fn title_bar_double_click() {
 /// was there. AppKit on the main thread only.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-pub fn dialog_title_bar(title: &str, dark: bool, seamless: bool, bg: egui::Color32) -> bool {
+pub fn dialog_title_bar(
+    title: &str,
+    dark: bool,
+    seamless: bool,
+    bg: egui::Color32,
+    glass: bool,
+) -> bool {
     use objc2_app_kit::{
         NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
         NSApplication, NSColor,
@@ -1033,7 +1055,14 @@ pub fn dialog_title_bar(title: &str, dark: bool, seamless: bool, bg: egui::Color
     };
     let appearance = NSAppearance::appearanceNamed(name);
     window.setAppearance(appearance.as_deref());
-    if seamless {
+    if glass {
+        // The main window's glass behind the dialog (UI-AUDIT G-02): the window made with a
+        // see-through, full-size content view (dialogs::dialog_window), cleared, and the glass
+        // as its content view holding winit's view, once.
+        window.setOpaque(false);
+        window.setBackgroundColor(Some(&NSColor::clearColor()));
+        install_glass(mtm, &window);
+    } else if seamless {
         let [r, g, b, _] = bg.to_srgba_unmultiplied();
         let colour = NSColor::colorWithSRGBRed_green_blue_alpha(
             f64::from(r) / 255.0,

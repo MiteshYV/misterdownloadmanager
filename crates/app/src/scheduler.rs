@@ -1051,15 +1051,27 @@ impl Scheduler {
         // The queue's files: File Name, Size, Status, Time left.
         let list = r(o, 229.0, 82.0, 396.0, 294.0 + DY);
         crate::options::list_frame(&p, list);
-        fill(
-            &p,
-            o.x + 230.0,
-            o.y + 83.0,
-            o.x + 624.0,
-            o.y + 106.0,
-            winui::LIST_HEADER(),
-        );
-        winui::header_shade(&p, o.x + 230.0, o.x + 624.0, o.y + 106.0, false);
+        // A Mac layout's titles sit on the list (UI-AUDIT D-02), a line under them.
+        if crate::theme::mac_layout() {
+            fill(
+                &p,
+                o.x + 236.0,
+                o.y + 106.0,
+                o.x + 618.0,
+                o.y + 106.0,
+                crate::theme::colors().header_sep,
+            );
+        } else {
+            fill(
+                &p,
+                o.x + 230.0,
+                o.y + 83.0,
+                o.x + 624.0,
+                o.y + 106.0,
+                winui::LIST_HEADER(),
+            );
+            winui::header_shade(&p, o.x + 230.0, o.x + 624.0, o.y + 106.0, false);
+        }
         // Column widths: dragging a header border resizes the column on its left (kept while
         // the app runs).
         let widths_id = egui::Id::unique("sched-files-widths");

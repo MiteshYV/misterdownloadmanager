@@ -226,6 +226,16 @@ pub fn galley(p: &Painter, font: FontId, s: &str, color: Color32) -> std::sync::
     p.layout_job(job)
 }
 
+/// The app's icon as a picture in a window (About, the banners, the drop target, an alert): on
+/// macOS the Mac's (the mascot in glass, as in the Dock, UI-AUDIT D-01), elsewhere the 48 px one.
+pub fn app_logo() -> egui::ImageSource<'static> {
+    if cfg!(target_os = "macos") {
+        egui::include_image!("../assets/icons/app/mdm-256-mac.png")
+    } else {
+        egui::include_image!("../assets/icons/app/mdm-48.png")
+    }
+}
+
 /// The banner atop a first-start window (the browser extension's offer, the video helpers):
 /// MDM's logo at the start side, a bold headline, and a muted subline that wraps. 84 px tall, and
 /// taller by what a long translation's extra lines need: that extra is returned, for the window
@@ -245,10 +255,12 @@ pub fn banner(
     let extra = crate::dialogs::grow_extra(ui.ctx(), key);
     let h = PLANNED + extra;
     // `r` gives the rect where it is on screen (mirrored in RTL): the logo at the start side.
-    p.rect_filled(r(o, 0.0, 0.0, w, h), 0.0, FIELD());
-    fill_l(p, o.x, o.y + h, o.x + w - 1.0, o.y + h, FIELD_EDGE());
-    egui::Image::new(egui::include_image!("../assets/icons/app/mdm-48.png"))
-        .paint_at(ui, r(o, 18.0, 18.0, 48.0, 48.0));
+    // A Mac layout has no band (UI-AUDIT M-05): the headline on the dialog, as its others.
+    if !crate::theme::mac_layout() {
+        p.rect_filled(r(o, 0.0, 0.0, w, h), 0.0, FIELD());
+        fill_l(p, o.x, o.y + h, o.x + w - 1.0, o.y + h, FIELD_EDGE());
+    }
+    egui::Image::new(app_logo()).paint_at(ui, r(o, 18.0, 18.0, 48.0, 48.0));
     // The headline on one line: cut with "..." at the far edge (a long translation), whole on
     // hover.
     let bold = tahoma_title();
@@ -1678,8 +1690,13 @@ pub fn row_list(
     let id = widget_id(ui, ("row-list", id));
     let p = ui.painter().clone();
     let c = crate::theme::colors();
+    // A Mac layout's list box (UI-AUDIT D-02): rounded, its rows' bands rounded too.
+    let mac = crate::theme::mac_layout();
     if st.sidebar {
         p.rect_filled(rc, 10.0, c.toolbar_hot_faint);
+    } else if mac {
+        p.rect_filled(rc, 8.0, FIELD());
+        p.rect_stroke(rc, 8.0, Stroke::new(1.0, FIELD_EDGE()), StrokeKind::Inside);
     } else {
         solid(&p, rc, FIELD_EDGE());
         p.rect_filled(rc.shrink(1.0), 0.0, FIELD());
@@ -1829,6 +1846,8 @@ pub fn row_list(
         if let Some(f) = fill {
             if st.sidebar {
                 clip.rect_filled(rect(row.shrink2(vec2(6.0, 1.0))), 7.0, f);
+            } else if mac {
+                clip.rect_filled(rect(row.shrink2(vec2(3.0, 0.0))), 5.0, f);
             } else {
                 clip.rect_filled(rect(row), 0.0, f);
             }

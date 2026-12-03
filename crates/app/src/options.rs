@@ -5827,11 +5827,13 @@ fn disabled_label(p: &egui::Painter, x: f32, base: f32, s: &str, enabled: bool, 
     winui::label(p, x, base, s, enabled);
 }
 
+/// A list's box at `rc` (on screen): a field framed, rounded in a Mac layout (UI-AUDIT D-02).
 pub(crate) fn list_frame(p: &egui::Painter, rc: Rect) {
-    p.rect_filled(rc, 0.0, winui::FIELD());
+    let radius = if crate::theme::mac_layout() { 8.0 } else { 0.0 };
+    p.rect_filled(rc, radius, winui::FIELD());
     p.rect_stroke(
         rc,
-        0.0,
+        radius,
         egui::Stroke::new(1.0, winui::FIELD_EDGE()),
         egui::StrokeKind::Inside,
     );
@@ -5857,25 +5859,42 @@ fn report(
     let left = rc.left();
     let head = rc.top() + 1.0;
     let divider = winui::HEADER_LINE();
-    fill(
-        &p,
-        left + 1.0,
-        head,
-        rc.right() - 2.0,
-        head + 23.0,
-        winui::LIST_HEADER(),
-    );
-    winui::header_shade(&p, left + 1.0, rc.right() - 2.0, head + 23.0, false);
+    // A Mac layout's (UI-AUDIT D-02): the titles on the list, muted, a line under them, as the
+    // main list's; elsewhere Windows' header band and dividers.
+    let mac = crate::theme::mac_layout();
+    if mac {
+        fill(
+            &p,
+            left + 8.0,
+            head + 23.0,
+            rc.right() - 9.0,
+            head + 23.0,
+            crate::theme::colors().header_sep,
+        );
+    } else {
+        fill(
+            &p,
+            left + 1.0,
+            head,
+            rc.right() - 2.0,
+            head + 23.0,
+            winui::LIST_HEADER(),
+        );
+        winui::header_shade(&p, left + 1.0, rc.right() - 2.0, head + 23.0, false);
+    }
+    let head_ink = if mac { winui::MUTED() } else { LIGHT_TEXT() };
     let mut x0 = left;
     for (i, (title, right)) in cols.iter().enumerate() {
         let title = crate::i18n::t(title);
         let right = o.x + right;
         let tx = if i == 0 { x0 + 8.0 } else { x0 + 7.0 };
-        let (rect, cut) = winui::text_fit(&p, tx, head + 16.0, title, LIGHT_TEXT(), right - 3.0);
+        let (rect, cut) = winui::text_fit(&p, tx, head + 16.0, title, head_ink, right - 3.0);
         if cut {
             winui::full_on_hover(ui, rect, (id, "head", i), title);
         }
-        winui::header_divider(&p, right, head + 1.0, head + 23.0, divider);
+        if !mac {
+            winui::header_divider(&p, right, head + 1.0, head + 23.0, divider);
+        }
         x0 = right;
     }
     // The rows: the shared row list under the header (its frame on the list's).

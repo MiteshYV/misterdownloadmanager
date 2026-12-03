@@ -131,13 +131,7 @@ impl Picker {
                     self.selected = first;
                 }
                 let shown_list = r(o, LIST[0], LIST[1], LIST[2], LIST[3]);
-                p.rect_filled(shown_list, 0.0, winui::FIELD());
-                p.rect_stroke(
-                    shown_list,
-                    0.0,
-                    egui::Stroke::new(1.0, winui::FIELD_EDGE()),
-                    egui::StrokeKind::Inside,
-                );
+                crate::options::list_frame(&p, shown_list);
                 // Rows laid out in English, made where they are on screen: the flag and the
                 // language's own name from the leading edge, its English name at the trailing one,
                 // the scroll bar after them.

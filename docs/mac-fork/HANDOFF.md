@@ -43,7 +43,7 @@ Read this file first, then `docs/mac-fork/README.md`.
 | `496a045a` | Audit G-02, M-05, D-01, D-02, D-03: dialogs and the progress window on glass (`unix::install_glass`, `dialogs::glass_band`), the Mac app icon in windows (`winui::app_logo`), no banner band, rounded list boxes, tables with the main list's titles. |
 | `57a68060` | Audit W-01, G-04: the preview pane a card (`list::mac_card`), the list's progress track seen in dark. |
 | `98465d3c` | Audit A-01 to A-05, M-01 to M-04: hover (`winui::MAC_HOT`), menus follow the pointer (`unix::mac_menu`'s tracking area) and light in the accent, glass buttons' pressed state, macOS button order (`winui::mac_order`, `mac_pair`, `button_row_default`), Add URL's buttons at the bottom, the delete confirm as a Mac alert. |
-| `d842f8a8` | `docs/mac-fork/UI-AUDIT.md`: 28 issues of the Mac layout, each with an ID and status. |
+| `d842f8a8` | `docs/mac-fork/UI-AUDIT.md`: 27 issues of the Mac layout, each with an ID and status. |
 | `adfbb995` | Menus and drop-down lists on the system's menu glass, rounded, in the app's mode. |
 | `cf3000ed` | The glass behind the title bar again (the old look); the band under it moves the window. |
 | `3f0576f4` | The main window's glass holds winit's view (MiteshYV/winit fork): a light window kept its title bar. |
@@ -70,8 +70,10 @@ layout branch checks it, so the Classic look is untouched.
 1. **The release build** of `mac-native`'s head (Actions → Release, Run workflow, "Publish a
    release" unticked), then install its DMG and check the audit's fixes on the installed app.
    If the `macos` job says "not acquired by Runner", it's GitHub's Mac capacity: rerun it.
-2. **Pull requests**: the winit fix to storytold/winit (`w50-glass-content-view`, its body in
-   the session's scratchpad `winit-pr.md`), and `mac-native` → `main` on MiteshYV.
+2. **Pull requests (opened 2026-12-03)**: the winit fix, storytold/winit#61
+   (`w50-glass-content-view`, rebased on storytold's `craft/0.30.13`; MDM still pins the
+   older `mdm-glass-content-view` commit, the same change), and `mac-native` → `main`,
+   MiteshYV/misterdownloadmanager#1 (screenshots on the `pr-shots` branch, `1/`).
 3. **Publish 0.5.202** (Mitesh said yes, 2026-12-03, once the above is done): Run workflow on
    `mac-native` with "Publish a release" ticked.
 4. **Left open**: `UI-AUDIT.md` G-05 (a unified toolbar needs an NSToolbar); the new texts
@@ -137,6 +139,9 @@ bash tools/installer/build-macos.sh       # the .app and DMGs, as CI builds them
   "Damaged archive" alert, which the glass then shows blurred behind the main window (it looked
   like a leftover popup, audit G-01). Use other file names. A window-only capture
   (`screencapture -l`) of a glass window shows no blur; capture a screen region to judge glass.
+- **No Linux or Windows compile check on this Mac** (no Zig, no Linux target): a change to a
+  `cfg`-gated call only shows on GitHub's runners. A rename caught `unix::menu_window` (Linux)
+  along with the Mac call once and broke the Linux build: rename by exact call, not by sed.
 - **A local build needs CMake** (`brew install cmake`): BoringSSL (`btls-sys`) is built with
   it. GitHub's runners have it.
 - **Screenshots on the Mac, by script.** `tools/lab/macos/lib.sh` has what it takes: a test

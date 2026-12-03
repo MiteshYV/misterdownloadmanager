@@ -830,7 +830,7 @@ impl TorrentDialog {
             // i18n: Add torrent, a checkbox: download the files from their start, to watch a video while it downloads
             "Download in order",
             has,
-            Some(o.x + now_at.0),
+            Some(o.x + now_at.0.min(later_at.0)),
         );
         let ready = has
             && count > 0
@@ -1569,24 +1569,16 @@ impl TorrentSettings {
                     o.x + 456.0,
                     ("torrent-settings", 10),
                 );
-                let ok = winui::button(
-                    ui,
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
                     r(o, 298.0, 578.0, 77.0, 21.0),
-                    "OK",
-                    ButtonKind::Default,
-                    false,
-                    None,
-                )
-                .clicked();
-                let cancel = winui::button(
-                    ui,
                     r(o, 381.0, 578.0, 77.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                    None,
-                )
-                .clicked();
+                );
+                let ok =
+                    winui::button(ui, default_rc, "OK", ButtonKind::Default, false, None).clicked();
+                let cancel =
+                    winui::button(ui, cancel_rc, "Cancel", ButtonKind::Normal, false, None)
+                        .clicked();
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if ok || winui::enter_pressed(ui) {
@@ -1720,24 +1712,16 @@ impl AddTrackers {
                 };
                 // Two lines' room: a translated reason is long.
                 winui::paragraph(&p, o.x + 14.0, o.y + 190.0, &line, color, o.x + 446.0, 14.0);
-                let ok = winui::button(
-                    ui,
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
                     r(o, 288.0, 218.0, 77.0, 21.0),
-                    "OK",
-                    ButtonKind::Default,
-                    false,
-                    None,
-                )
-                .clicked();
-                let cancel = winui::button(
-                    ui,
                     r(o, 371.0, 218.0, 77.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                    None,
-                )
-                .clicked();
+                );
+                let ok =
+                    winui::button(ui, default_rc, "OK", ButtonKind::Default, false, None).clicked();
+                let cancel =
+                    winui::button(ui, cancel_rc, "Cancel", ButtonKind::Normal, false, None)
+                        .clicked();
                 // Enter is a new line in the box: only OK adds them.
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed

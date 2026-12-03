@@ -484,17 +484,15 @@ impl OptionsDialog {
                     8 => self.sounds(ui, o),
                     _ => self.regional(ui, o),
                 }
-                let ok = winui::button_light(
-                    ui,
+                // macOS's order in a Mac layout: OK last, Help before it (UI-AUDIT M-02).
+                let (ok_rc, help_rc) = winui::mac_pair(
                     r(o, 269.0, 477.0, 73.0, 21.0),
-                    "OK",
-                    ButtonKind::Default,
-                    false,
-                )
-                .clicked();
+                    r(o, 350.0, 477.0, 73.0, 21.0),
+                );
+                let ok = winui::button_light(ui, ok_rc, "OK", ButtonKind::Default, false).clicked();
                 if winui::button_light(
                     ui,
-                    r(o, 350.0, 477.0, 73.0, 21.0),
+                    help_rc,
                     // i18n: noun: button that opens the help
                     "Help",
                     ButtonKind::Normal,
@@ -5346,15 +5344,10 @@ fn ok_cancel(ui: &mut Ui, o: Pos2, x: f32, y: f32, valid: bool) -> Outcome<()> {
     } else {
         ButtonKind::Disabled
     };
-    let ok = winui::button_light(ui, r(o, x, y, 73.0, 21.0), "OK", kind, false).clicked();
-    let cancel = winui::button_light(
-        ui,
-        r(o, x + 81.0, y, 73.0, 21.0),
-        "Cancel",
-        ButtonKind::Normal,
-        false,
-    )
-    .clicked();
+    // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+    let (ok_rc, cancel_rc) = winui::mac_pair(r(o, x, y, 73.0, 21.0), r(o, x + 81.0, y, 73.0, 21.0));
+    let ok = winui::button_light(ui, ok_rc, "OK", kind, false).clicked();
+    let cancel = winui::button_light(ui, cancel_rc, "Cancel", ButtonKind::Normal, false).clicked();
     if cancel || winui::escape_pressed(ui) {
         Outcome::Closed
     } else if valid && (ok || winui::enter_pressed(ui)) {
@@ -5481,7 +5474,7 @@ fn mac_pages(ui: &mut Ui, o: Pos2, page_o: Pos2, height: f32, page: usize) -> Op
                 if sel {
                     c.toolbar_pressed
                 } else {
-                    c.toolbar_hot_faint
+                    winui::MAC_HOT()
                 },
             );
         }

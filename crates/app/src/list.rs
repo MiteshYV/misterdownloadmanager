@@ -1178,6 +1178,22 @@ pub fn show(
                     bottom,
                     winui::SELECTED_INACTIVE(),
                 );
+            } else if mac
+                && st.drag.is_none()
+                && resp
+                    .hover_pos()
+                    .is_some_and(|q| (top..top + row_h()).contains(&q.y))
+            {
+                // A Mac list's row under the pointer (A-01): a soft band, lighter than the
+                // selection.
+                bp.rect_filled(
+                    screen(Rect::from_min_max(
+                        pos2(cl, top + 2.0),
+                        pos2(rr, top + row_h() - 2.0),
+                    )),
+                    8.0,
+                    winui::MAC_HOT(),
+                );
             }
             for (c, x0, x1) in &cols {
                 // The file-type icon sits in the File Name column, wherever it is.

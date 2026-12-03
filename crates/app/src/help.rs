@@ -690,7 +690,9 @@ impl Updates {
                 // up to 8 px before the buttons (as in English with two). In English, as the text
                 // pens take it (a right-to-left window placed the status over its buttons when
                 // given the mirrored rect).
-                let status_right = (first_at.0 - 8.0).min(266.0);
+                // Short of the row's first button (a Mac layout puts the default last).
+                let row_left = placed.iter().map(|b| b.0).fold(first_at.0, f32::min);
+                let status_right = (row_left - 8.0).min(266.0);
                 let status_rc = egui::Rect::from_min_size(
                     o + vec2(11.0, bottom),
                     vec2(status_right - 11.0, 21.0),

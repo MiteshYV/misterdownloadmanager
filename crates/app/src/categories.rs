@@ -179,9 +179,14 @@ impl CategoryDialog {
                     );
                 }
                 let valid = built_in || (!name.is_empty() && !taken);
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
+                    r(o, 254.0, 164.0, 73.0, 21.0),
+                    r(o, 335.0, 164.0, 73.0, 21.0),
+                );
                 let ok = winui::button_light(
                     ui,
-                    r(o, 254.0, 164.0, 73.0, 21.0),
+                    default_rc,
                     "OK",
                     if valid {
                         ButtonKind::Default
@@ -197,14 +202,9 @@ impl CategoryDialog {
                     "Type the category's name",
                 )
                 .clicked();
-                let cancel = winui::button_light(
-                    ui,
-                    r(o, 335.0, 164.0, 73.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                )
-                .clicked();
+                let cancel =
+                    winui::button_light(ui, cancel_rc, "Cancel", ButtonKind::Normal, false)
+                        .clicked();
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if valid && (ok || winui::enter_pressed(ui)) {

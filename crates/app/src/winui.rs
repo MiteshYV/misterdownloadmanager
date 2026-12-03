@@ -1812,7 +1812,7 @@ pub fn row_list(
             match State::of(&r, true) {
                 _ if selected => Some(c.toolbar_pressed),
                 State::Normal => None,
-                _ => Some(c.toolbar_hot_faint),
+                _ => Some(MAC_HOT()),
             }
         } else if selected && focused {
             Some(ROW_SELECTED())
@@ -3619,16 +3619,19 @@ pub fn buttons_from_left(
     buttons: &[(&str, f32)],
     max: f32,
 ) -> Vec<(f32, f32)> {
+    let order = mac_order(buttons.iter().map(|b| b.0));
     let mut x = left;
-    buttons
+    let placed: Vec<(f32, f32)> = order
         .iter()
-        .map(|(label, min)| {
-            let w = button_fit_width(p, label, *min, max);
+        .map(|&i| {
+            let (label, min) = buttons[i];
+            let w = button_fit_width(p, label, min, max);
             let at = (x, w);
             x += w + gap;
             at
         })
-        .collect()
+        .collect();
+    unshuffle(placed, &order)
 }
 
 /// [`buttons_from_left`] for a row that ends at English x `right` (the last button's right
@@ -3640,18 +3643,138 @@ pub fn buttons_to_right(
     buttons: &[(&str, f32)],
     max: f32,
 ) -> Vec<(f32, f32)> {
+    let order = mac_order(buttons.iter().map(|b| b.0));
     let mut x = right + gap;
-    let mut out: Vec<(f32, f32)> = buttons
+    let mut out: Vec<(f32, f32)> = order
         .iter()
         .rev()
-        .map(|(label, min)| {
-            let w = button_fit_width(p, label, *min, max);
+        .map(|&i| {
+            let (label, min) = buttons[i];
+            let w = button_fit_width(p, label, min, max);
             x -= gap + w;
             (x, w)
         })
         .collect();
     out.reverse();
+    unshuffle(out, &order)
+}
+
+/// The order a row of buttons, given in Windows' order (the default first, Cancel after it,
+/// others after or between), is laid out in: macOS's in a Mac layout (UI-AUDIT M-02), the
+/// default at the row's end, Cancel just before it, the others before those in their order;
+/// the order given elsewhere. Slot k holds button `order[k]`.
+fn mac_order<'a>(labels: impl Iterator<Item = &'a str>) -> Vec<usize> {
+    mac_order_with(labels, Some(0))
+}
+
+/// [`mac_order`] with the default button at `default` (`None`: no reordering).
+fn mac_order_with<'a>(labels: impl Iterator<Item = &'a str>, default: Option<usize>) -> Vec<usize> {
+    let labels: Vec<&str> = labels.collect();
+    match default {
+        Some(d) if crate::theme::mac_layout() => mac_permutation(&labels, d),
+        _ => (0..labels.len()).collect(),
+    }
+}
+
+/// [`mac_order`]'s rule, for a row with a Cancel and its default button `d`: the others in
+/// their order, Cancel, the default. Unchanged without a Cancel (or when Cancel is `d`).
+fn mac_permutation(labels: &[&str], d: usize) -> Vec<usize> {
+    let n = labels.len();
+    match cancel_at(labels) {
+        Some(c) if c != d && d < n => (0..n).filter(|&i| i != c && i != d).chain([c, d]).collect(),
+        _ => (0..n).collect(),
+    }
+}
+
+/// Where a row's Cancel is (Close when it has none: the button that only closes).
+fn cancel_at(labels: &[&str]) -> Option<usize> {
+    let at = |name: &str| labels.iter().position(|l| *l == name);
+    at("Cancel").or_else(|| at("Close"))
+}
+
+/// Places laid out in slot order back in the buttons' own order ([`mac_order`]).
+fn unshuffle(placed: Vec<(f32, f32)>, order: &[usize]) -> Vec<(f32, f32)> {
+    let mut out = placed.clone();
+    for (k, &i) in order.iter().enumerate() {
+        out[i] = placed[k];
+    }
     out
+}
+
+/// A Mac layout's pair of buttons (UI-AUDIT M-02): `default`, placed before `cancel` in
+/// Windows' order, and `cancel` trade places, each keeping its size and the gap between them
+/// (the default at the row's end, Cancel before it; mirrored right to left as the rects are).
+/// Elsewhere as given. For rows laid out by hand; [`buttons_to_right`] and the other row
+/// helpers order theirs themselves.
+pub fn mac_pair(default: Rect, cancel: Rect) -> (Rect, Rect) {
+    if crate::theme::mac_layout() {
+        swap_places(default, cancel)
+    } else {
+        (default, cancel)
+    }
+}
+
+/// `a` and `b` on one row trading places: the leading edge of the pair and the trailing one
+/// stay, each rect keeps its size.
+fn swap_places(a: Rect, b: Rect) -> (Rect, Rect) {
+    if a.left() <= b.left() {
+        (
+            Rect::from_min_size(pos2(b.right() - a.width(), a.top()), a.size()),
+            Rect::from_min_size(pos2(a.left(), b.top()), b.size()),
+        )
+    } else {
+        (
+            Rect::from_min_size(pos2(b.left(), a.top()), a.size()),
+            Rect::from_min_size(pos2(a.right() - b.width(), b.top()), b.size()),
+        )
+    }
+}
+
+#[cfg(test)]
+mod mac_order_tests {
+    use super::*;
+
+    #[test]
+    fn the_default_goes_last_and_cancel_before_it() {
+        assert_eq!(mac_permutation(&["OK", "Cancel"], 0), vec![1, 0]);
+        assert_eq!(
+            mac_permutation(&["Download Now", "Later", "Cancel"], 0),
+            vec![1, 2, 0]
+        );
+        assert_eq!(
+            mac_permutation(&["OK", "Cancel", "Apply"], 0),
+            vec![2, 1, 0]
+        );
+        assert_eq!(
+            mac_permutation(&["Later", "Start", "Cancel"], 1),
+            vec![0, 2, 1]
+        );
+        assert_eq!(mac_permutation(&["Close"], 0), vec![0]);
+        assert_eq!(mac_permutation(&["Cancel", "OK"], 0), vec![0, 1]);
+        assert_eq!(mac_permutation(&["Redownload", "Close"], 0), vec![1, 0]);
+        assert_eq!(
+            mac_permutation(&["Allow", "Block", "Not now"], 0),
+            vec![0, 1, 2]
+        );
+        let placed = vec![(10.0, 50.0), (70.0, 30.0), (110.0, 40.0)];
+        assert_eq!(
+            unshuffle(placed, &[1, 2, 0]),
+            vec![(110.0, 40.0), (10.0, 50.0), (70.0, 30.0)]
+        );
+    }
+
+    #[test]
+    fn a_pair_trades_places_keeping_sizes_and_ends() {
+        let ok = Rect::from_min_size(pos2(100.0, 5.0), egui::vec2(90.0, 21.0));
+        let cancel = Rect::from_min_size(pos2(198.0, 5.0), egui::vec2(73.0, 21.0));
+        let (ok2, cancel2) = swap_places(ok, cancel);
+        assert_eq!((cancel2.left(), cancel2.width()), (100.0, 73.0));
+        assert_eq!((ok2.right(), ok2.width()), (271.0, 90.0));
+        assert_eq!(ok2.left() - cancel2.right(), 8.0);
+        // Right to left: OK at the right end, Cancel left of it; they trade as well.
+        let (ok3, cancel3) = swap_places(cancel, ok);
+        assert_eq!((ok3.left(), cancel3.right()), (100.0, 271.0));
+    }
 }
 
 /// A row of [`button`]s at their English places, `(label, English x, English width)` from left
@@ -3672,11 +3795,28 @@ pub fn button_row(
     from: f32,
     max: f32,
 ) -> Vec<(f32, f32)> {
-    let row: Vec<(f32, f32, f32)> = buttons
+    button_row_default(p, buttons, gap, from, max, Some(0))
+}
+
+/// [`button_row`] whose default button is `default` (the first, for `button_row`), the one a
+/// Mac layout puts at the row's end ([`mac_order`]); `None`: the row keeps its order there too
+/// (the progress window's, its details toggle first).
+pub fn button_row_default(
+    p: &Painter,
+    buttons: &[(&str, f32, f32)],
+    gap: f32,
+    from: f32,
+    max: f32,
+    default: Option<usize>,
+) -> Vec<(f32, f32)> {
+    // Slot k keeps its English place and takes button order[k] (mac_order).
+    let order = mac_order_with(buttons.iter().map(|b| b.0), default);
+    let row: Vec<(f32, f32, f32)> = order
         .iter()
-        .map(|(label, x, w)| (*x, *w, label_width(p, label, *w)))
+        .zip(buttons)
+        .map(|(&i, (_, x, w))| (*x, *w, label_width(p, buttons[i].0, *w)))
         .collect();
-    place_row(&row, gap, from, max)
+    unshuffle(place_row(&row, gap, from, max), &order)
 }
 
 /// [`button_row`] for a row that keeps its left end and ends no further right than English x
@@ -3688,17 +3828,21 @@ pub fn button_row_from_left(
     to: f32,
     max: f32,
 ) -> Vec<(f32, f32)> {
-    // The same row seen in a mirror (x → −x): its left end becomes the right one.
-    let mirrored: Vec<(f32, f32, f32)> = buttons
+    let order = mac_order(buttons.iter().map(|b| b.0));
+    // The same row seen in a mirror (x → −x): its left end becomes the right one. Slot k keeps
+    // its English place and takes button order[k] (mac_order).
+    let mirrored: Vec<(f32, f32, f32)> = order
         .iter()
+        .zip(buttons)
         .rev()
-        .map(|(label, x, w)| (-(x + w), *w, label_width(p, label, *w)))
+        .map(|(&i, (_, x, w))| (-(x + w), *w, label_width(p, buttons[i].0, *w)))
         .collect();
-    place_row(&mirrored, gap, -to, max)
+    let placed = place_row(&mirrored, gap, -to, max)
         .into_iter()
         .rev()
         .map(|(x, w)| (-(x + w), w))
-        .collect()
+        .collect();
+    unshuffle(placed, &order)
 }
 
 /// [`button_row`]'s arithmetic: each button's English (x, width) and the width its label needs.
@@ -3954,6 +4098,13 @@ crate::theme::themed! {
     pub MUTED => muted;
     /// Success text (a matching checksum).
     pub SUCCESS => success;
+}
+
+/// A Mac layout's row or field under the pointer (UI-AUDIT A-01, A-03): a soft band of the
+/// text's colour, as macOS's sidebars and lists draw it. Lighter than the selection.
+#[allow(non_snake_case)]
+pub fn MAC_HOT() -> Color32 {
+    crate::theme::colors().text.gamma_multiply(0.08)
 }
 
 /// Light edit: the same Win11 border, white fill, black text.
@@ -4369,13 +4520,26 @@ pub fn buttons_light_right(
         .iter()
         .map(|(l, _)| button_width(&p, l, 73.0))
         .collect();
+    // A Mac layout's order (mac_order): the default is the button before Cancel here (its
+    // kind can be greyed, and the row must not change with it).
+    let labels: Vec<&str> = buttons.iter().map(|b| b.0).collect();
+    let order = match cancel_at(&labels) {
+        Some(c) if c > 0 && crate::theme::mac_layout() => mac_permutation(&labels, c - 1),
+        _ => (0..buttons.len()).collect(),
+    };
     let mut x = right - widths.iter().sum::<f32>() - 8.0 * (buttons.len().saturating_sub(1)) as f32;
-    let mut out = Vec::new();
-    for ((label, kind), w) in buttons.iter().zip(widths) {
-        out.push(button_light(ui, r(o, x, top, w, 21.0), label, *kind, false));
-        x += w + 8.0;
+    let mut places = vec![0.0; buttons.len()];
+    for &i in &order {
+        places[i] = x;
+        x += widths[i] + 8.0;
     }
-    out
+    // Drawn in the order given (the keys' order stays the row's own).
+    buttons
+        .iter()
+        .zip(widths)
+        .zip(places)
+        .map(|(((label, kind), w), x)| button_light(ui, r(o, x, top, w, 21.0), label, *kind, false))
+        .collect()
 }
 
 /// A push button in the current theme (dark: IDM's dark buttons; light: Windows 11's), its
@@ -4635,9 +4799,14 @@ fn button_colors_in(
     } else {
         (border, bottom)
     };
+    // macOS 26's push buttons (UI-AUDIT A-05): a touch darker under the pointer, clearly darker
+    // while pressed (the palette's own steps were a level or two, not seen on the glass).
+    let glass = look == crate::palette::ButtonLook::Glass;
     let face = Face {
         fill: match state {
             State::Disabled => c.button_disabled,
+            State::Pressed if glass => crate::derive::mix(c.button, c.text, 0.14),
+            State::Hot if glass => crate::derive::mix(c.button, c.text, 0.05),
             State::Pressed => c.button_pressed,
             State::Hot => c.button_hot,
             _ => c.button,

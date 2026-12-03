@@ -416,9 +416,14 @@ impl Batch {
         );
 
         let valid = !urls.is_empty();
+        // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+        let (default_rc, cancel_rc) = winui::mac_pair(
+            r(o, 274.0, 387.0, 73.0, 21.0),
+            r(o, 372.0, 387.0, 73.0, 21.0),
+        );
         let ok = winui::button_light(
             ui,
-            r(o, 274.0, 387.0, 73.0, 21.0),
+            default_rc,
             "OK",
             if valid {
                 ButtonKind::Default
@@ -428,14 +433,8 @@ impl Batch {
             false,
         );
         let ok = winui::why_disabled(ok, !valid, why.unwrap_or("")).clicked();
-        let cancel = winui::button_light(
-            ui,
-            r(o, 372.0, 387.0, 73.0, 21.0),
-            "Cancel",
-            ButtonKind::Normal,
-            false,
-        )
-        .clicked();
+        let cancel =
+            winui::button_light(ui, cancel_rc, "Cancel", ButtonKind::Normal, false).clicked();
         if cancel || winui::escape_pressed(ui) {
             Outcome::Closed
         } else if valid && (ok || winui::enter_pressed(ui)) {

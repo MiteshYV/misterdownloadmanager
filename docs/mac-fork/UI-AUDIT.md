@@ -12,17 +12,17 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 
 | ID | Sev | Where | Issue | Expected | Status |
 |---|---|---|---|---|---|
-| A-01 | P1 | Download list | No hover state on rows. Measured: pointer on a row changes no pixel. The Mac layout's rows draw a fill only when selected. | A soft rounded band under the pointer, as the sidebar's selection but lighter. | open |
-| A-02 | P1 | Toolbar | No hover state on buttons. Measured: no pixel changes. | The capsule's button lights under the pointer and darkens while pressed. | open |
-| A-03 | P1 | Sidebar, search field | Hover drawn in `toolbar.hot.faint` (accent at 5 %), further faded on glass: 8 levels out of 255, invisible. | A visible band (about 10–12 % of the text colour, as macOS's sidebar). | open |
-| A-04 | P1 | Menus, drop-down lists | No visible highlight on the item under the pointer. | The macOS menu highlight: the accent band, white text. | open |
-| A-05 | P2 | Dialog buttons | Hover and pressed states barely differ from rest on the capsule buttons. | macOS push buttons: a slight darkening when pressed. | open |
+| A-01 | P1 | Download list | No hover state on rows. Measured: pointer on a row changes no pixel. The Mac layout's rows draw a fill only when selected. | A soft rounded band under the pointer, as the sidebar's selection but lighter. | fixed |
+| A-02 | P1 | Toolbar | No hover state on buttons. Measured: no pixel changes. | The capsule's button lights under the pointer and darkens while pressed. | fixed: the buttons had a hover; the first check pointed between the toolbar and the list. Measured again on a button: it lights |
+| A-03 | P1 | Sidebar, search field | Hover drawn in `toolbar.hot.faint` (accent at 5 %), further faded on glass: 8 levels out of 255, invisible. | A visible band (about 10–12 % of the text colour, as macOS's sidebar). | fixed |
+| A-04 | P1 | Menus, drop-down lists | No visible highlight on the item under the pointer. | The macOS menu highlight: the accent band, white text. | fixed: menus got no pointer moves (AppKit sends them only to the key window, which a menu never is): a tracking area on the menu's view, and the accent band with white text |
+| A-05 | P2 | Dialog buttons | Hover and pressed states barely differ from rest on the capsule buttons. | macOS push buttons: a slight darkening when pressed. | fixed |
 
 ## Glass and surfaces
 
 | ID | Sev | Where | Issue | Expected | Status |
 |---|---|---|---|---|---|
-| G-01 | P1 | Main window | A faint translucent rectangle stays over the list after menus or tooltips have closed (seen in light and dark). Likely a closed popup window that still draws its glass. | Nothing left once a popup closes. | open |
+| G-01 | P1 | Main window | A faint translucent rectangle stays over the list after menus or tooltips have closed (seen in light and dark). Likely a closed popup window that still draws its glass. | Nothing left once a popup closes. | won't fix: not a leftover. The glass shows a real window behind the main one, blurred: the lab server's fake zip opened a "Damaged archive" alert there |
 | G-02 | P2 | Dialogs | Every dialog is an opaque panel; only the main window and the menus are glass. | Dialogs on a glass or system window background, as the main window. | open |
 | G-03 | P2 | Main window, inactive, dark | Looks almost opaque when not the key window. | Check against macOS's own glass windows: may be the system's inactive look. | to check |
 | G-04 | P2 | Download list, dark | The progress bar's track is nearly invisible; only the filled dot shows. | A track with enough contrast in both modes. | open |
@@ -32,10 +32,10 @@ Opened 2026-12-03, at `adfbb995`. Every window and state of the Mac layout, ligh
 
 | ID | Sev | Where | Issue | Expected | Status |
 |---|---|---|---|---|---|
-| M-01 | P1 | Confirm deletion | A separate titled window with window buttons; "Yes / No" centred; the "Don't show this dialog again" box under the buttons. | A Mac alert or sheet on the main window: app icon, bold question, the explanation, the check box above the buttons, "Remove" (destructive) and "Cancel" at the right. | open |
-| M-02 | P2 | Every dialog | Button order is Windows': OK then Cancel (Find, Columns, Speed Limiter, Torrent settings, Language, Batch, Options). | macOS: the default button rightmost, Cancel to its left. | open |
-| M-03 | P2 | Add URL | OK and Cancel stacked at the right of the address. | Buttons at the bottom right. | open |
-| M-04 | P2 | Tell a friend, Link grabber, Gallery | Mixed orders: the default first, or between other buttons. | One rule for every dialog (M-02). | open |
+| M-01 | P1 | Confirm deletion | A separate titled window with window buttons; "Yes / No" centred; the "Don't show this dialog again" box under the buttons. | A Mac alert or sheet on the main window: app icon, bold question, the explanation, the check box above the buttons, "Remove" (destructive) and "Cancel" at the right. | fixed: laid out as a macOS alert (icon, question, boxes, Cancel and Remove at the bottom right); still a window of its own, not a sheet |
+| M-02 | P2 | Every dialog | Button order is Windows': OK then Cancel (Find, Columns, Speed Limiter, Torrent settings, Language, Batch, Options). | macOS: the default button rightmost, Cancel to its left. | fixed |
+| M-03 | P2 | Add URL | OK and Cancel stacked at the right of the address. | Buttons at the bottom right. | fixed |
+| M-04 | P2 | Tell a friend, Link grabber, Gallery | Mixed orders: the default first, or between other buttons. | One rule for every dialog (M-02). | fixed |
 | M-05 | P2 | Helpers, Add to browser, Safari steps | A white header band with the old mascot: a style no other dialog has. | One header style for every dialog, or none. | open |
 
 ## Main window

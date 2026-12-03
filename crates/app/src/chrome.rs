@@ -1408,7 +1408,7 @@ pub fn popup_viewport(title: &str) -> egui::ViewportBuilder {
         // Hidden until styled, then shown (show_popup).
         .with_visible(!cfg!(windows))
         // macOS with the glass (Liquid Glass): see-through, the menu's glass behind it
-        // (style_popup, unix::glass_menu).
+        // (style_popup, unix::mac_menu).
         .with_transparent(cfg!(target_os = "macos") && crate::theme::glass())
 }
 
@@ -1443,15 +1443,19 @@ pub fn style_popup(title: &str, look: PopupLook) -> bool {
         };
         crate::win32::popup_window(title, kind)
     }
-    // macOS with the glass: a menu on the system's menu material, rounded, with its shadow,
-    // as the menu bar's menus (once per window; it is shown already).
+    // macOS: a menu follows the pointer; with the glass, on the system's menu material,
+    // rounded, with its shadow, as the menu bar's menus (once per window; it is shown already).
     #[cfg(target_os = "macos")]
     {
-        if look == PopupLook::Menu && glass_menus() {
-            crate::unix::glass_menu(
+        if look == PopupLook::Menu {
+            crate::unix::mac_menu(
                 &crate::i18n::os_text(title),
-                crate::theme::metrics().flyout_radius,
-                crate::theme::dark_surface(),
+                glass_menus().then(|| {
+                    (
+                        crate::theme::metrics().flyout_radius,
+                        crate::theme::dark_surface(),
+                    )
+                }),
             );
         }
         false
@@ -1649,7 +1653,7 @@ fn popup_level<C: Clone>(
         .with_inner_size(size);
     // Linux: a menu window as X11 menus are (unix::menu_window).
     #[cfg(target_os = "linux")]
-    let builder = crate::unix::menu_window(builder, kind);
+    let builder = crate::unix::mac_menu(builder, kind);
     let open_sub = if depth == 0 {
         ctx.data(|d| d.get_temp::<usize>(sub_key))
     } else {
@@ -1791,7 +1795,17 @@ fn popup_level<C: Clone>(
             // An open submenu's entry stays lit while the pointer is on it, in the submenu or
             // off this menu; not while it is on another item, which is the lit one then (#579).
             let opened = open_sub == Some(i) && under.is_none_or(|u| u == i);
-            if lit || opened {
+            // A Mac layout's menus light as macOS's (UI-AUDIT A-04): an enabled item on the
+            // accent, its text and glyphs white; a greyed one not at all.
+            let mac = crate::theme::mac_layout();
+            let on_accent = mac && enabled && (lit || opened);
+            if on_accent {
+                painter.rect_filled(
+                    slot,
+                    crate::theme::metrics().menu_item_radius,
+                    winui::accent(),
+                );
+            } else if (lit || opened) && !mac {
                 painter.rect_filled(
                     slot,
                     crate::theme::metrics().menu_item_radius,
@@ -1809,13 +1823,17 @@ fn popup_level<C: Clone>(
                     POPUP_ITEM(),
                 );
             }
-            let color = if enabled {
+            let color = if on_accent {
+                Color32::WHITE
+            } else if enabled {
                 TEXT()
             } else {
                 TEXT_DISABLED_MENU()
             };
             // Bullets, check marks and arrows (light mode: dark cores, not pure black).
-            let glyph = if enabled {
+            let glyph = if on_accent {
+                Color32::WHITE
+            } else if enabled {
                 GLYPH()
             } else {
                 TEXT_DISABLED_MENU()
@@ -1904,7 +1922,11 @@ fn popup_level<C: Clone>(
                     o.x + w - 24.0,
                     y + 14.0,
                     &key_label(k),
-                    TEXT_DISABLED_MENU(),
+                    if on_accent {
+                        Color32::WHITE.gamma_multiply(0.75)
+                    } else {
+                        TEXT_DISABLED_MENU()
+                    },
                 );
             }
             // Underlined mnemonics: always in dark mode, once the keyboard is in use in light.
@@ -2523,7 +2545,7 @@ pub fn mac_toolbar(
         let hint = crate::i18n::t("Search downloads");
         winui::expose(&resp, egui::Role::SearchInput, hint, true, None);
         if resp.hovered() {
-            p.rect_filled(winui::rect(rc), cap_h / 2.0, c.toolbar_hot_faint);
+            p.rect_filled(winui::rect(rc), cap_h / 2.0, winui::MAC_HOT());
         }
         magnifier(&p, pos2(rc.left() + 16.0, mid), winui::MUTED());
         let f = egui::FontId::proportional(crate::theme::font_size(13.0));
@@ -3329,7 +3351,7 @@ pub fn sidebar(
         if r.selected {
             tp.rect_filled(winui::rect(band), 8.0, c.toolbar_pressed);
         } else if resp.hovered() {
-            tp.rect_filled(winui::rect(band), 8.0, c.toolbar_hot_faint);
+            tp.rect_filled(winui::rect(band), 8.0, winui::MAC_HOT());
         }
         let icon_at = pos2(panel.left() + 16.0, top + (ROW - 16.0) / 2.0);
         if r.shield {

@@ -850,7 +850,8 @@ impl Progress {
         if web_page {
             row.insert(1, (open_label, 176.0, 127.0));
         }
-        let placed = winui::button_row(&p, &row, 8.0, 30.0, 200.0);
+        // Its own order in a Mac layout too: the details toggle first, Cancel last.
+        let placed = winui::button_row_default(&p, &row, 8.0, 30.0, 200.0, None);
         let (details_at, open_at, pause_at, cancel_at) = match placed[..] {
             [details, open, pause, cancel] => (details, Some(open), pause, cancel),
             [details, pause, cancel] => (details, None, pause, cancel),

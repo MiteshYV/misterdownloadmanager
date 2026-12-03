@@ -850,22 +850,30 @@ pub fn glass_window() -> bool {
     true
 }
 
-/// macOS: the menu window titled `title` (chrome::popup, made see-through) on the system's menu
-/// material, as the menu bar's menus: an `NSVisualEffectView` holding winit's view (the
-/// MiteshYV/winit change keeps winit's view its own), corners of `radius` points, the window's
-/// shadow, in the app's mode (`dark`; else the material was the system's, a grey menu in a
-/// light app on a dark system). The material once per window; the mode on every call (cheap,
-/// and it follows a change). AppKit on the main thread.
+/// macOS: the menu window titled `title` (chrome::popup). It follows the pointer while another
+/// window is the key one: a tracking area on winit's view, once per window (AppKit sends mouse
+/// moves only to the key window, and a menu never takes the keys from its window, so no item
+/// lit under the pointer, UI-AUDIT A-04). With `glass` (radius, dark), made see-through, it is
+/// on the system's menu material, as the menu bar's menus: an `NSVisualEffectView` holding
+/// winit's view (the MiteshYV/winit change keeps winit's view its own), corners of `radius`
+/// points, the window's shadow, in the app's mode (`dark`; else the material was the system's,
+/// a grey menu in a light app on a dark system). The material once per window; the mode on
+/// every call (cheap, and it follows a change). AppKit on the main thread.
 #[cfg(target_os = "macos")]
 #[allow(unsafe_code)]
-pub fn glass_menu(title: &str, radius: f32, dark: bool) {
+pub fn mac_menu(title: &str, glass: Option<(f32, bool)>) {
     use objc2::ClassType;
-    use objc2::runtime::AnyObject;
+    use objc2::runtime::{AnyClass, AnyObject};
     use objc2_app_kit::{
         NSAppearance, NSAppearanceCustomization, NSAppearanceNameAqua, NSAppearanceNameDarkAqua,
         NSApplication, NSAutoresizingMaskOptions, NSColor, NSVisualEffectBlendingMode,
         NSVisualEffectMaterial, NSVisualEffectState, NSVisualEffectView,
     };
+    thread_local! {
+        // ponytail: window numbers of the menus tracked; a few per session, never pruned.
+        static TRACKED: std::cell::RefCell<std::collections::HashSet<isize>> =
+            Default::default();
+    }
     let Some(mtm) = objc2::MainThreadMarker::new() else {
         return;
     };
@@ -875,6 +883,29 @@ pub fn glass_menu(title: &str, radius: f32, dark: bool) {
         .iter()
         .find(|w| w.title().to_string() == title)
     else {
+        return;
+    };
+    if TRACKED.with(|t| t.borrow_mut().insert(window.windowNumber()))
+        && let (Some(view), Some(class)) = (window.contentView(), AnyClass::get(c"NSTrackingArea"))
+    {
+        // NSTrackingMouseMoved | NSTrackingActiveAlways | NSTrackingInVisibleRect: the view
+        // (winit's, which turns `mouseMoved:` into CursorMoved) gets every move over it.
+        const OPTIONS: usize = 0x02 | 0x80 | 0x200;
+        // SAFETY: `-[NSTrackingArea initWithRect:options:owner:userInfo:]` with an NSRect, an
+        // NSUInteger, the view as owner and no user info; `-[NSView addTrackingArea:]` keeps it.
+        unsafe {
+            let area: objc2::rc::Allocated<AnyObject> = objc2::msg_send![class, alloc];
+            let area: objc2::rc::Retained<AnyObject> = objc2::msg_send![
+                area,
+                initWithRect: objc2_foundation::NSRect::ZERO,
+                options: OPTIONS,
+                owner: &*view,
+                userInfo: std::ptr::null::<AnyObject>()
+            ];
+            let () = objc2::msg_send![&*view, addTrackingArea: &*area];
+        }
+    }
+    let Some((radius, dark)) = glass else {
         return;
     };
     // SAFETY: AppKit's appearance names are constant NSStrings, there for the process's life.

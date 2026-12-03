@@ -153,9 +153,14 @@ impl Find {
                 // As wide as its label in this language (#192), short of Cancel.
                 let (find_x, find_w) =
                     winui::button_around(&ui.painter().clone(), "Find", 73.0, 73.0, 11.0, 190.0);
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
+                    r(o, find_x, 207.0, find_w, 21.0),
+                    r(o, 198.0, 207.0, 73.0, 21.0),
+                );
                 let find = winui::button_light(
                     ui,
-                    r(o, find_x, 207.0, find_w, 21.0),
+                    default_rc,
                     // i18n: verb: button that starts the search
                     "Find",
                     if can {
@@ -172,14 +177,9 @@ impl Find {
                     "Type what to find, and tick at least one place to look",
                 )
                 .clicked();
-                let cancel = winui::button_light(
-                    ui,
-                    r(o, 198.0, 207.0, 73.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                )
-                .clicked();
+                let cancel =
+                    winui::button_light(ui, cancel_rc, "Cancel", ButtonKind::Normal, false)
+                        .clicked();
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if can && (find || winui::enter_pressed(ui)) {

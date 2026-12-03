@@ -567,7 +567,6 @@
 #. the trailing ... means it opens a window: keep it
 	Archive passwords...	Archive passwords...
 #. group box title in the Options window; text in the Options window
-#. Options → Archives: group box title
 #. tab title: extracting downloaded archives, and Link grabber
 	Archives	Archives
 #. text in the Options window
@@ -3201,7 +3200,7 @@
 #. text in errors.rs; text in the Options window
 #. tab title
 	Proxy / Socks	Proxy / Socks
-#. page title in the Options window
+#. page title in the Options window; text in the Options window
 	Proxy / socks configuration	Proxy / socks configuration
 #. text in the settings
 #. the proxy's password in the system's keychain (Credential Manager, the keyring): its name there, followed by the proxy's address
@@ -3330,7 +3329,8 @@
 #. text in the Options window
 #. Options page title: control MDM from a phone or another computer on the local network
 	Remote control	Remote control
-#. button in the Options window; text in remote.rs; button in rssdlg.rs
+#. button in a dialog box; button in the Options window; text in remote.rs; button in rssdlg.rs
+#. button of the delete confirmation in the Mac look: removes the downloads from the list
 #. verb: remove the item
 #. remote control page (on a phone): button: remove a download from the list
 #. RSS feeds window: unsubscribe from the selected feed

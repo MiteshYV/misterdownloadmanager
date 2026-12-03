@@ -1058,11 +1058,14 @@ impl AddUrl {
             self.fill_from_clipboard(&clip);
         }
         self.follow_site_login(site_login);
+        let mac = crate::theme::mac_layout();
         window(
             ctx,
             "add-url",
             "Enter new address to download",
-            [560.0, 93.0],
+            // A Mac layout (UI-AUDIT M-03): OK and Cancel under the fields, at the bottom right,
+            // the address and the box as wide as the dialog.
+            [560.0, if mac { 127.0 } else { 93.0 }],
             false,
             winui::BG(),
             |ui, o| {
@@ -1075,7 +1078,7 @@ impl AddUrl {
                     crate::i18n::t("Address"),
                     winui::TEXT(),
                 );
-                let addr_rc = r(o, 68.0, 11.0, 396.0, 21.0);
+                let addr_rc = r(o, 68.0, 11.0, if mac { 481.0 } else { 396.0 }, 21.0);
                 let addr = winui::combo_edit(ui, addr_rc, &mut self.address);
                 // An error about the address goes once it is edited.
                 if addr.changed() {
@@ -1121,7 +1124,7 @@ impl AddUrl {
 
                 winui::group_box(
                     &p,
-                    r(o, 11.0, 45.0, 453.0, 40.0),
+                    r(o, 11.0, 45.0, if mac { 538.0 } else { 453.0 }, 40.0),
                     Some(winui::caption_gap(
                         &p,
                         o.x + 20.0,
@@ -1166,30 +1169,22 @@ impl AddUrl {
                     true,
                 );
 
-                let ok = winui::button(
-                    ui,
-                    r(o, 475.0, 12.0, 79.0, 19.0),
-                    "OK",
-                    ButtonKind::Default,
-                    false,
-                    None,
-                )
-                .clicked();
-                let cancel = winui::button(
-                    ui,
-                    r(o, 475.0, 40.0, 79.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                    None,
-                )
-                .clicked();
+                let (ok_rc, cancel_rc) = if mac {
+                    (r(o, 476.0, 96.0, 73.0, 21.0), r(o, 395.0, 96.0, 73.0, 21.0))
+                } else {
+                    (r(o, 475.0, 12.0, 79.0, 19.0), r(o, 475.0, 40.0, 79.0, 21.0))
+                };
+                let ok = winui::button(ui, ok_rc, "OK", ButtonKind::Default, false, None).clicked();
+                let cancel =
+                    winui::button(ui, cancel_rc, "Cancel", ButtonKind::Normal, false, None)
+                        .clicked();
                 if let Some(e) = &self.error {
                     let red = winui::ERROR();
                     // Ends before the OK / Cancel buttons; whole on hover when cut.
                     // On the group box's top line, over a strip of the dialog's colour (as a
                     // caption sits on its line), not struck through by it.
-                    let w = winui::text_width(&p, e).min(465.0 - 140.0) + 6.0;
+                    let end = if mac { 550.0 } else { 465.0 };
+                    let w = winui::text_width(&p, e).min(end - 140.0) + 6.0;
                     winui::fill_l(
                         &p,
                         o.x + 137.0,
@@ -1205,7 +1200,7 @@ impl AddUrl {
                         o.y + 49.0,
                         e,
                         red,
-                        o.x + 465.0,
+                        o.x + end,
                         "add-url-error",
                     );
                 }
@@ -2308,7 +2303,8 @@ impl FileInfo {
                 };
                 // The row as wide as its labels in this language need (#192), ending where it
                 // ends in English.
-                let [later_at, start_at, cancel_at] = winui::button_row(
+                // Start Download is the default (a Mac layout's last, UI-AUDIT M-02).
+                let [later_at, start_at, cancel_at] = winui::button_row_default(
                     &p,
                     &[
                         ("Download Later", 97.0, 109.0),
@@ -2318,6 +2314,7 @@ impl FileInfo {
                     19.0,
                     11.0,
                     200.0,
+                    Some(1),
                 )[..] else {
                     unreachable!("three buttons")
                 };
@@ -3240,22 +3237,16 @@ impl SpeedSettings {
                     "Only while I'm using the computer",
                     on,
                 );
-                let ok = winui::button_light(
-                    ui,
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
                     r(o, 285.0, 164.0, 73.0, 21.0),
-                    "OK",
-                    ButtonKind::Default,
-                    true,
-                )
-                .clicked();
-                let cancel = winui::button_light(
-                    ui,
                     r(o, 369.0, 164.0, 73.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                )
-                .clicked();
+                );
+                let ok =
+                    winui::button_light(ui, default_rc, "OK", ButtonKind::Default, true).clicked();
+                let cancel =
+                    winui::button_light(ui, cancel_rc, "Cancel", ButtonKind::Normal, false)
+                        .clicked();
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if ok || winui::enter_pressed(ui) {
@@ -3633,8 +3624,75 @@ impl ConfirmDelete {
         }
     }
 
-    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<(bool, bool)> {
+    /// The question, for one download or several.
+    fn question_text(&self) -> String {
         let n = self.ids.len() as u64;
+        if n == 1 && self.unfinished {
+            crate::i18n::t(
+                "The selected download is not complete. Are you sure you want to delete
+it from Mister Download Manager list of downloads?",
+            )
+            .to_owned()
+        } else if n == 1 {
+            // The whole name (two similar names must stay apart): the box grows.
+            let name = self.name.clone();
+            crate::i18n::fmt(
+                crate::i18n::t(
+                    "Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?",
+                ),
+                // A file name keeps its own direction (an Arabic one reads right to left).
+                &[("name", &crate::i18n::isolate(&name))],
+            )
+        } else {
+            // Two or more (one download has its own sentences above); the singular form
+            // is for languages whose "one" form also counts 21, 31…
+            crate::i18n::fmt(
+                // i18n: never shown for a single download
+                &crate::i18n::tn(
+                    n,
+                    "Are you sure you want to delete {n} download from Mister Download Manager list of downloads?",
+                    "Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?",
+                ),
+                &[("n", &crate::i18n::integer(n))],
+            )
+        }
+    }
+
+    /// The box that deletes the files too.
+    fn files_text(&self) -> String {
+        let n = self.ids.len() as u64;
+        if n == 1 {
+            crate::i18n::t("Also delete the file from disk").to_owned()
+        } else {
+            crate::i18n::fmt(
+                // i18n: never shown for a single file
+                &crate::i18n::tn(
+                    n,
+                    "Also delete the {n} file from disk",
+                    "Also delete the {n} files from disk",
+                ),
+                &[("n", &crate::i18n::integer(n))],
+            )
+        }
+    }
+
+    /// Under the box while it is ticked: how many finished files go too (#1563).
+    fn finished_text(&self) -> String {
+        crate::i18n::fmt(
+            // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
+            &crate::i18n::tn(
+                self.finished,
+                "This also deletes {n} finished file.",
+                "This also deletes {n} finished files.",
+            ),
+            &[("n", &crate::i18n::integer(self.finished))],
+        )
+    }
+
+    pub fn show(&mut self, ctx: &egui::Context) -> Outcome<(bool, bool)> {
+        if crate::theme::mac_layout() {
+            return self.show_mac(ctx);
+        }
         let extra = grow_extra(ctx, "confirm-delete");
         // The finished files' line under the box, while it is ticked (#1563).
         let warned = grow_extra(ctx, "confirm-delete-finished");
@@ -3648,65 +3706,17 @@ impl ConfirmDelete {
             |ui, o| {
                 let p = ui.painter().clone();
                 let black = winui::LIGHT_TEXT();
-                let text = if n == 1 && self.unfinished {
-                    crate::i18n::t(
-                        "The selected download is not complete. Are you sure you want to delete
-it from Mister Download Manager list of downloads?",
-                    )
-                    .to_owned()
-                } else if n == 1 {
-                    // The whole name (two similar names must stay apart): the box grows.
-                    let name = self.name.clone();
-                    crate::i18n::fmt(
-                        crate::i18n::t(
-                            "Are you sure you want to delete \"{name}\" from Mister Download Manager list of downloads?",
-                        ),
-                        // A file name keeps its own direction (an Arabic one reads right to left).
-                        &[("name", &crate::i18n::isolate(&name))],
-                    )
-                } else {
-                    // Two or more (one download has its own sentences above); the singular form
-                    // is for languages whose "one" form also counts 21, 31…
-                    crate::i18n::fmt(
-                        // i18n: never shown for a single download
-                        &crate::i18n::tn(
-                            n,
-                            "Are you sure you want to delete {n} download from Mister Download Manager list of downloads?",
-                            "Are you sure you want to delete these {n} downloads from Mister Download Manager list of downloads?",
-                        ),
-                        &[("n", &crate::i18n::integer(n))],
-                    )
-                };
+                let text = self.question_text();
                 let lines =
                     winui::paragraph(&p, o.x + 11.0, o.y + 21.0, &text, black, o.x + 362.0, 13.0);
                 grow_to(ui.ctx(), "confirm-delete", lines, 3);
                 let o = o + vec2(0.0, extra);
-                let files = if n == 1 {
-                    crate::i18n::t("Also delete the file from disk").to_owned()
-                } else {
-                    crate::i18n::fmt(
-                        // i18n: never shown for a single file
-                        &crate::i18n::tn(
-                            n,
-                            "Also delete the {n} file from disk",
-                            "Also delete the {n} files from disk",
-                        ),
-                        &[("n", &crate::i18n::integer(n))],
-                    )
-                };
+                let files = self.files_text();
                 winui::checkbox_light(ui, o + vec2(24.0, 60.0), &mut self.files, &files, true);
                 // Ticked, the finished downloads' files go too: said, so none is lost by
                 // surprise (#1563); under the box, beside its caption.
                 let warn = if self.files && self.finished > 0 {
-                    let text = crate::i18n::fmt(
-                        // i18n: under "Also delete the files from disk", while it is ticked: how many of the downloads being deleted are finished, whose complete files are deleted from the disk too
-                        &crate::i18n::tn(
-                            self.finished,
-                            "This also deletes {n} finished file.",
-                            "This also deletes {n} finished files.",
-                        ),
-                        &[("n", &crate::i18n::integer(self.finished))],
-                    );
+                    let text = self.finished_text();
                     let lines = winui::paragraph(
                         &p,
                         o.x + 40.0,
@@ -3748,6 +3758,113 @@ it from Mister Download Manager list of downloads?",
                 if no || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if yes || winui::enter_pressed(ui) {
+                    Outcome::Done((self.files, self.dont_show))
+                } else {
+                    Outcome::Open
+                }
+            },
+        )
+    }
+
+    /// A Mac layout's (UI-AUDIT M-01): laid out as a macOS alert. The app's icon, the question
+    /// beside it, the boxes under it, and Cancel and Remove at the bottom right (Remove the
+    /// default, Enter; Escape cancels).
+    fn show_mac(&mut self, ctx: &egui::Context) -> Outcome<(bool, bool)> {
+        let extra = grow_extra(ctx, "confirm-delete");
+        let warned = grow_extra(ctx, "confirm-delete-finished");
+        question(
+            ctx,
+            "confirm-delete",
+            "Confirm deletion of downloads",
+            [374.0, 150.0 + extra + warned],
+            false,
+            winui::LIGHT_BG(),
+            |ui, o| {
+                let p = ui.painter().clone();
+                let icon = ui.ctx().data_mut(|d| {
+                    d.get_temp::<egui::TextureHandle>(egui::Id::unique("alert-app-icon"))
+                });
+                let icon = icon.unwrap_or_else(|| {
+                    let i = crate::app_picture();
+                    let img = egui::ColorImage::from_rgba_unmultiplied(
+                        [i.width as usize, i.height as usize],
+                        &i.rgba,
+                    );
+                    let t =
+                        ui.ctx()
+                            .load_texture("alert-app-icon", img, egui::TextureOptions::LINEAR);
+                    ui.ctx()
+                        .data_mut(|d| d.insert_temp(egui::Id::unique("alert-app-icon"), t.clone()));
+                    t
+                });
+                egui::Image::new((icon.id(), vec2(48.0, 48.0)))
+                    .paint_at(ui, r(o, 18.0, 16.0, 48.0, 48.0));
+                let lines = winui::paragraph(
+                    &p,
+                    o.x + 82.0,
+                    o.y + 30.0,
+                    &self.question_text(),
+                    winui::LIGHT_TEXT(),
+                    o.x + 358.0,
+                    13.0,
+                );
+                grow_to(ui.ctx(), "confirm-delete", lines, 3);
+                let o = o + vec2(0.0, extra);
+                let files = self.files_text();
+                winui::checkbox_light(ui, o + vec2(82.0, 64.0), &mut self.files, &files, true);
+                let warn = if self.files && self.finished > 0 {
+                    let lines = winui::paragraph(
+                        &p,
+                        o.x + 100.0,
+                        o.y + 92.0,
+                        &self.finished_text(),
+                        winui::ERROR(),
+                        o.x + 358.0,
+                        13.0,
+                    );
+                    lines as f32 * 13.0 + 6.0
+                } else {
+                    0.0
+                };
+                grow_px(ui.ctx(), "confirm-delete-finished", warn);
+                let o = o + vec2(0.0, warn);
+                winui::checkbox_light(
+                    ui,
+                    o + vec2(82.0, 86.0),
+                    &mut self.dont_show,
+                    "Don't show this dialog again",
+                    true,
+                );
+                // As wide as their labels in this language (#192); Cancel before Remove.
+                let [remove_at, cancel_at] = winui::buttons_to_right(
+                    &p,
+                    358.0,
+                    8.0,
+                    &[("Remove", 80.0), ("Cancel", 80.0)],
+                    160.0,
+                )[..] else {
+                    unreachable!("two buttons")
+                };
+                // i18n: button of the delete confirmation in the Mac look: removes the downloads from the list
+                let remove = winui::button_light(
+                    ui,
+                    r(o, remove_at.0, 116.0, remove_at.1, 21.0),
+                    "Remove",
+                    ButtonKind::Default,
+                    false,
+                )
+                .clicked();
+                let cancel = winui::button_light(
+                    ui,
+                    r(o, cancel_at.0, 116.0, cancel_at.1, 21.0),
+                    "Cancel",
+                    ButtonKind::Normal,
+                    false,
+                )
+                .clicked();
+                if cancel || winui::escape_pressed(ui) {
+                    Outcome::Closed
+                } else if remove || winui::enter_pressed(ui) {
                     Outcome::Done((self.files, self.dont_show))
                 } else {
                     Outcome::Open
@@ -3988,24 +4105,16 @@ impl Columns {
                     self.rows.selected = Some(0);
                 }
                 self.visible[0] = true;
-                let ok = winui::button(
-                    ui,
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
                     r(o, right - 172.0, COLUMNS_BUTTONS_Y, 73.0, 21.0),
-                    "OK",
-                    ButtonKind::Default,
-                    false,
-                    None,
-                )
-                .clicked();
-                let cancel = winui::button(
-                    ui,
                     r(o, right - 88.0, COLUMNS_BUTTONS_Y, 73.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                    None,
-                )
-                .clicked();
+                );
+                let ok =
+                    winui::button(ui, default_rc, "OK", ButtonKind::Default, false, None).clicked();
+                let cancel =
+                    winui::button(ui, cancel_rc, "Cancel", ButtonKind::Normal, false, None)
+                        .clicked();
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if ok || winui::enter_pressed(ui) {
@@ -4635,22 +4744,16 @@ impl Duplicate {
                 if let Some(j) = winui::radio_keys(ui, &group) {
                     self.choice = j + 1;
                 }
-                let ok = winui::button_light(
-                    ui,
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
                     r(o, 295.0, 124.0 - short, 73.0, 21.0),
-                    "OK",
-                    ButtonKind::Default,
-                    false,
-                )
-                .clicked();
-                let cancel = winui::button_light(
-                    ui,
                     r(o, 376.0, 124.0 - short, 73.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                )
-                .clicked();
+                );
+                let ok =
+                    winui::button_light(ui, default_rc, "OK", ButtonKind::Default, false).clicked();
+                let cancel =
+                    winui::button_light(ui, cancel_rc, "Cancel", ButtonKind::Normal, false)
+                        .clicked();
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if ok || winui::enter_pressed(ui) {
@@ -4716,22 +4819,14 @@ impl QueuePick {
                     "Start the queue now",
                     true,
                 );
-                let ok = winui::button_light(
-                    ui,
-                    r(o, 174.0, 78.0, 73.0, 21.0),
-                    "OK",
-                    ButtonKind::Default,
-                    false,
-                )
-                .clicked();
-                let cancel = winui::button_light(
-                    ui,
-                    r(o, 255.0, 78.0, 73.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                )
-                .clicked();
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) =
+                    winui::mac_pair(r(o, 174.0, 78.0, 73.0, 21.0), r(o, 255.0, 78.0, 73.0, 21.0));
+                let ok =
+                    winui::button_light(ui, default_rc, "OK", ButtonKind::Default, false).clicked();
+                let cancel =
+                    winui::button_light(ui, cancel_rc, "Cancel", ButtonKind::Normal, false)
+                        .clicked();
                 if cancel || winui::escape_pressed(ui) {
                     Outcome::Closed
                 } else if ok || winui::enter_pressed(ui) {

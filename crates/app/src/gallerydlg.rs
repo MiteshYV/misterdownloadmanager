@@ -362,7 +362,7 @@ impl GalleryDialog {
             11.0,
             8.0,
             &[("Helpers...", 90.0)],
-            now_at.0 - 8.0 - 11.0,
+            now_at.0.min(later_at.0) - 8.0 - 11.0,
         )[0];
         if winui::button(
             ui,

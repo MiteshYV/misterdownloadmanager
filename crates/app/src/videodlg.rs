@@ -1194,7 +1194,7 @@ impl VideoDialog {
             11.0,
             8.0,
             &[("Helpers...", 90.0)],
-            now_at.0 - 8.0 - 11.0,
+            now_at.0.min(later_at.0) - 8.0 - 11.0,
         )[0];
         // Where yt-dlp and ffmpeg come from: MDM's own copies or the person's (#51).
         if winui::button(

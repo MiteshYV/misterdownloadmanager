@@ -413,9 +413,14 @@ impl Picker {
                     }
                 }
 
+                // macOS's order in a Mac layout: the default last (UI-AUDIT M-02).
+                let (default_rc, cancel_rc) = winui::mac_pair(
+                    r(o, W - 12.0 - 73.0 - 8.0 - 73.0, H - 33.0, 73.0, 21.0),
+                    r(o, W - 12.0 - 73.0, H - 33.0, 73.0, 21.0),
+                );
                 let ok = winui::button(
                     ui,
-                    r(o, W - 12.0 - 73.0 - 8.0 - 73.0, H - 33.0, 73.0, 21.0),
+                    default_rc,
                     "OK",
                     if rows.is_empty() {
                         ButtonKind::Disabled
@@ -432,15 +437,9 @@ impl Picker {
                     "No language matches the search",
                 )
                 .clicked();
-                let cancel = winui::button(
-                    ui,
-                    r(o, W - 12.0 - 73.0, H - 33.0, 73.0, 21.0),
-                    "Cancel",
-                    ButtonKind::Normal,
-                    false,
-                    None,
-                )
-                .clicked();
+                let cancel =
+                    winui::button(ui, cancel_rc, "Cancel", ButtonKind::Normal, false, None)
+                        .clicked();
                 // Enter, unless a focused button (Cancel) took it.
                 let enter = enter && winui::enter_pressed(ui);
                 if (ok || enter || chosen) && !rows.is_empty() {
